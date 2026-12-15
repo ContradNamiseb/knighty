@@ -162,7 +162,8 @@ public sealed class FastChessRunner : IAsyncDisposable
             return null; // fastchess only emits thinking with a score; guard anyway
         return new ThinkingUpdate(
             Int(root, "game"), Int(root, "ply"), Str(root, "side"), Str(root, "engine"),
-            score, Bound(root), Int(root, "depth"), Strings(root, "pv"));
+            score, Bound(root), Int(root, "depth"), Strings(root, "pv"),
+            Math.Max(1, Int(root, "multipv")));
     }
 
     static StandingsUpdate Standings(JsonElement root)

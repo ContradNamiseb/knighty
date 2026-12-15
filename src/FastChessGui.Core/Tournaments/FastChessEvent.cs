@@ -48,7 +48,8 @@ public sealed record ThinkingUpdate(
     UciScore Score,
     string? Bound,
     int Depth,
-    IReadOnlyList<string> Pv) : FastChessEvent;
+    IReadOnlyList<string> Pv,
+    int MultiPv = 1) : FastChessEvent;
 
 public sealed record GameFinished(
     int Game,

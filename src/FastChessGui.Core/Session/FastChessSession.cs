@@ -26,6 +26,8 @@ public sealed class FastChessSession : IAsyncDisposable
     public event EventHandler<EngineInfo>? EngineInfoReceived;
     public event EventHandler<BestMove>? BestMoveReceived;
     public event EventHandler<string>? ErrorReceived;
+    // Raw protocol traffic for the toggleable console dock.
+    public event EventHandler<string>? RawLineReceived;
 
     public async Task StartAsync(string fastchessPath, string arguments = "--gui", CancellationToken ct = default)
     {
@@ -193,6 +195,7 @@ public sealed class FastChessSession : IAsyncDisposable
             {
                 await stdin!.WriteLineAsync(obj.ToJsonString().AsMemory(), ct).ConfigureAwait(false);
                 await stdin.FlushAsync(ct).ConfigureAwait(false);
+                RawLineReceived?.Invoke(this, ">> " + obj.ToJsonString());
             }
             finally
             {
@@ -227,6 +230,7 @@ public sealed class FastChessSession : IAsyncDisposable
             }
             if (string.IsNullOrWhiteSpace(line))
                 continue;
+            RawLineReceived?.Invoke(this, "<< " + line);
             JsonElement ev;
             try
             {
@@ -283,6 +287,7 @@ public sealed class FastChessSession : IAsyncDisposable
             }
             if (line is null)
                 return;
+            RawLineReceived?.Invoke(this, "[stderr] " + line);
             ErrorReceived?.Invoke(this, line);
         }
     }

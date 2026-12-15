@@ -36,15 +36,30 @@ public class TournamentArgsTests
     [Fact]
     public void Build_Gauntlet_ResumeConfig_NoOptionalSections()
     {
-        var args = TournamentArgs.Build(Engines, new TournamentOptions(
+        var args = TournamentArgs.Build(Array.Empty<EngineRecord>(), new TournamentOptions(
             Type: "gauntlet", ConfigFile: @"C:\cfg\resume.json"));
-        Assert.Contains("-tournament gauntlet", args);
-        Assert.Contains(@"-config file=C:\cfg\resume.json", args);
+        Assert.StartsWith(@"-config file=C:\cfg\resume.json", args);
+        Assert.Contains("-events file=- info=true multipv=true", args);
+        Assert.DoesNotContain("-engine", args);
+        Assert.DoesNotContain("-each", args);
+        Assert.DoesNotContain("-rounds", args);
         Assert.DoesNotContain("-openings", args);
         Assert.DoesNotContain("-draw", args);
         Assert.DoesNotContain("-resign", args);
         Assert.DoesNotContain("-sprt", args);
         Assert.DoesNotContain("-pgnout", args);
+    }
+
+    [Fact]
+    public void Build_OptionNameWithSpace_QuotesWholeToken()
+    {
+        var engines = new List<EngineRecord>
+        {
+            new("Lc0", @"C:\engines\lc0.exe", null, null, new Dictionary<string, string> { ["Move Overhead"] = "10" }),
+            Engines[1],
+        };
+        var args = TournamentArgs.Build(engines, new TournamentOptions());
+        Assert.Contains("\"option.Move Overhead=10\"", args);
     }
 
     [Fact]
@@ -58,7 +73,7 @@ public class TournamentArgsTests
     {
         var engines = new List<EngineRecord> { new("My Engine", @"C:\a b\eng.exe"), Engines[1] };
         var args = TournamentArgs.Build(engines, new TournamentOptions());
-        Assert.Contains("cmd=\"C:\\a b\\eng.exe\" name=\"My Engine\"", args);
+        Assert.Contains("\"cmd=C:\\a b\\eng.exe\" \"name=My Engine\"", args);
     }
 
     [Fact]

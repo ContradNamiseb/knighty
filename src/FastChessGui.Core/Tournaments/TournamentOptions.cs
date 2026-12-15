@@ -36,30 +36,36 @@ public static class TournamentArgs
 
     public static string Build(IReadOnlyList<EngineRecord> engines, TournamentOptions o)
     {
+        var sb = new StringBuilder();
+        if (!string.IsNullOrWhiteSpace(o.ConfigFile))
+        {
+            // Resume: the saved config already contains engines, TC and rounds.
+            sb.Append($"-config {KV("file", o.ConfigFile!)} ");
+            if (o.IncludeEvents)
+                sb.Append("-events file=- info=true multipv=true interval=200");
+            return sb.ToString().Trim();
+        }
+
         if (engines.Count < 2)
             throw new ArgumentException("A tournament needs at least 2 engines.", nameof(engines));
 
-        var sb = new StringBuilder();
         foreach (var e in engines)
         {
             sb.Append("-engine ");
-            sb.Append($"cmd={Quote(e.Path)} ");
-            sb.Append($"name={Quote(e.Name)} ");
-            if (!string.IsNullOrWhiteSpace(e.Args)) sb.Append($"args={Quote(e.Args)} ");
-            if (!string.IsNullOrWhiteSpace(e.Dir)) sb.Append($"dir={Quote(e.Dir)} ");
+            sb.Append($"{KV("cmd", e.Path)} {KV("name", e.Name)} ");
+            if (!string.IsNullOrWhiteSpace(e.Args)) sb.Append($"{KV("args", e.Args!)} ");
+            if (!string.IsNullOrWhiteSpace(e.Dir)) sb.Append($"{KV("dir", e.Dir!)} ");
             if (e.Options is not null)
                 foreach (var kv in e.Options)
-                    sb.Append($"option.{kv.Key}={Quote(kv.Value)} ");
+                    sb.Append($"{KV($"option.{kv.Key}", kv.Value)} ");
         }
 
-        sb.Append($"-each tc={Quote(o.TimeControl)} ");
+        sb.Append($"-each {KV("tc", o.TimeControl)} ");
         sb.Append($"-tournament {o.Type} ");
         sb.Append($"-rounds {o.Rounds} -games {o.Games} -concurrency {o.Concurrency} ");
 
         if (!string.IsNullOrWhiteSpace(o.BookPath))
-        {
-            sb.Append($"-openings file={Quote(o.BookPath)} format={o.BookFormat ?? "epd"} ");
-        }
+            sb.Append($"-openings {KV("file", o.BookPath!)} {KV("format", o.BookFormat ?? "epd")} ");
         if (o.DrawAdjudication)
             sb.Append($"-draw movenumber={o.DrawMoveNumber} movecount={o.DrawMoveCount} score={o.DrawScore} ");
         if (o.ResignAdjudication)
@@ -67,16 +73,18 @@ public static class TournamentArgs
         if (o.Sprt)
             sb.Append($"-sprt elo0={F(o.Elo0)} elo1={F(o.Elo1)} alpha={F(o.Alpha)} beta={F(o.Beta)} ");
         if (!string.IsNullOrWhiteSpace(o.PgnOut))
-            sb.Append($"-pgnout file={Quote(o.PgnOut)} ");
-        if (!string.IsNullOrWhiteSpace(o.ConfigFile))
-            sb.Append($"-config file={Quote(o.ConfigFile)} ");
-        else if (!string.IsNullOrWhiteSpace(o.ConfigOut))
-            sb.Append($"-config outname={Quote(o.ConfigOut)} ");
+            sb.Append($"-pgnout {KV("file", o.PgnOut!)} ");
+        if (!string.IsNullOrWhiteSpace(o.ConfigOut))
+            sb.Append($"-config {KV("outname", o.ConfigOut!)} ");
 
         if (o.IncludeEvents)
             sb.Append("-events file=- info=true multipv=true interval=200");
         return sb.ToString().Trim();
     }
+
+    // Quotes the WHOLE key=value token so option names with spaces (e.g.
+    // "Move Overhead") survive Windows argv splitting as one argument.
+    static string KV(string key, string value) => Quote($"{key}={value}");
 
     static string F(double v) => v.ToString("0.####", Inv);
 

@@ -101,9 +101,10 @@ public partial class TournamentPage : ContentPage
     {
         if (running) return;
         var selected = EngineList.SelectedItems?.Cast<EngineRecord>().ToList() ?? new List<EngineRecord>();
-        if (selected.Count < 2)
+        var resumeConfig = string.IsNullOrWhiteSpace(ConfigEntry.Text) ? null : ConfigEntry.Text.Trim();
+        if (resumeConfig is null && selected.Count < 2)
         {
-            StatusLabel.Text = "Select at least two engines.";
+            StatusLabel.Text = "Select at least two engines (or enter a config file to resume).";
             return;
         }
         var fastchess = FastChessLocator.Find();
@@ -115,7 +116,7 @@ public partial class TournamentPage : ContentPage
         var options = new TournamentOptions(
             Type: TypePicker.SelectedItem as string ?? "roundrobin",
             Rounds: Math.Max(1, IntOrDefault(RoundsEntry, 1)),
-            Games: Math.Max(2, IntOrDefault(GamesEntry, 2)),
+            Games: Math.Max(1, IntOrDefault(GamesEntry, 2)),
             TimeControl: string.IsNullOrWhiteSpace(TcEntry.Text) ? "10+0.1" : TcEntry.Text.Trim(),
             Concurrency: Math.Max(1, IntOrDefault(ConcEntry, 1)),
             BookPath: string.IsNullOrWhiteSpace(BookEntry.Text) ? null : BookEntry.Text.Trim(),
@@ -133,7 +134,7 @@ public partial class TournamentPage : ContentPage
             Alpha: DoubleOrDefault(AlphaEntry, 0.05),
             Beta: DoubleOrDefault(BetaEntry, 0.05),
             PgnOut: string.IsNullOrWhiteSpace(PgnEntry.Text) ? null : PgnEntry.Text.Trim(),
-            ConfigFile: string.IsNullOrWhiteSpace(ConfigEntry.Text) ? null : ConfigEntry.Text.Trim());
+            ConfigFile: resumeConfig);
         string args;
         try
         {
@@ -163,12 +164,34 @@ public partial class TournamentPage : ContentPage
             gamesPlayed = 0;
             totalGames = 0;
             StatusLabel.Text = "Tournament starting…";
+            var started = runner;
+            _ = MonitorExitAsync(started);
         }
         catch (Exception ex)
         {
             running = false;
             StatusLabel.Text = $"Failed to start: {ex.Message}";
         }
+    }
+
+    // If fastchess.exe exits early (bad TC/book/args) without tournament_finished,
+    // reset the UI so Start is usable again.
+    async Task MonitorExitAsync(FastChessRunner r)
+    {
+        try { await r.WaitForExitAsync(); } catch { }
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (!ReferenceEquals(runner, r))
+                return; // stopped/replaced deliberately
+            if (running)
+            {
+                running = false;
+                StartButton.IsEnabled = true;
+                StopButton.IsEnabled = false;
+                StatusLabel.Text = "fastchess exited before finishing (check engine/book/TC paths).";
+            }
+            runner = null;
+        });
     }
 
     async void OnStop(object? sender, EventArgs e) => await StopRunnerAsync("Stopped.");

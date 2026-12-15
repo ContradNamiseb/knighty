@@ -4,7 +4,7 @@
              xmlns:controls="clr-namespace:FastChessGui.Controls"
              x:Class="FastChessGui.MainPage"
              Title="FastChess GUI">
-    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto,Auto" Padding="8" RowSpacing="8">
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto,Auto,Auto" Padding="8" RowSpacing="8">
         <ScrollView Grid.Row="0" Orientation="Horizontal">
             <HorizontalStackLayout Spacing="6">
                 <Button x:Name="NewButton" Text="New game" Clicked="OnNewClicked" />
@@ -20,6 +20,8 @@
                 <Switch x:Name="AutoReplySwitch" Toggled="OnAutoReplyToggled" />
                 <Button x:Name="EngineMoveButton" Text="Engine move" Clicked="OnEngineMoveClicked" />
                 <Button x:Name="MoveNowButton" Text="Move now" Clicked="OnMoveNowClicked" />
+                <Button x:Name="ConsoleButton" Text="Console" Clicked="OnConsoleClicked" />
+                <Button x:Name="SoundButton" Text="Sound: On" Clicked="OnSoundClicked" />
                 <Picker x:Name="ThemePicker" Title="Theme" WidthRequest="140" SelectedIndexChanged="OnThemePicked" />
             </HorizontalStackLayout>
         </ScrollView>
@@ -72,5 +74,10 @@
             <Label x:Name="BlackClockLabel" Grid.Column="2" FontFamily="Consolas" FontSize="16" Text="5:00" />
         </Grid>
         <Label Grid.Row="3" x:Name="FooterLabel" FontSize="11" />
+        <Border Grid.Row="4" x:Name="ConsoleDock" IsVisible="False" HeightRequest="150" StrokeThickness="1" Padding="6">
+            <ScrollView x:Name="ConsoleScroll">
+                <Label x:Name="ConsoleLabel" FontFamily="Consolas" FontSize="11" />
+            </ScrollView>
+        </Border>
     </Grid>
 </ContentPage>

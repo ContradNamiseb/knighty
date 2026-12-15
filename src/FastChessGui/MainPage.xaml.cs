@@ -1,4 +1,5 @@
-﻿using FastChessGui.Session;
+﻿using FastChessGui.Services;
+using FastChessGui.Session;
 using FastChessGui.Themes;
 using FastChessGui.ViewModels;
 
@@ -12,8 +13,13 @@ public partial class MainPage : ContentPage
     readonly EngineRegistry registry = AppState.Registry;
     FastChessSession? session;
     IDispatcherTimer? clockTimer;
+    readonly SoundService sounds = new();
+    readonly System.Text.StringBuilder console = new();
 
     bool sessionReady;
+    bool consoleVisible;
+    bool keysHooked;
+    int lastHistoryCount;
     bool analysisOn;
     bool analysisLoaded;
     bool playLoaded;
@@ -71,7 +77,36 @@ public partial class MainPage : ContentPage
         }
         if (session is null)
             await InitSessionAsync();
+        HookKeyboard();
     }
+
+    protected override void OnHandlerChanged()
+    {
+        base.OnHandlerChanged();
+        HookKeyboard();
+    }
+
+#if WINDOWS
+    void HookKeyboard()
+    {
+        if (keysHooked || Handler?.PlatformView is not Microsoft.UI.Xaml.UIElement el)
+            return;
+        keysHooked = true;
+        void Add(Windows.System.VirtualKey key, Action action)
+        {
+            var accel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = key };
+            accel.Invoked += (_, e) => { e.Handled = true; action(); };
+            el.KeyboardAccelerators.Add(accel);
+        }
+        Add(Windows.System.VirtualKey.F, FlipBoard);
+        Add(Windows.System.VirtualKey.Left, () => ScrubTo(vm.ViewingPly - 1));
+        Add(Windows.System.VirtualKey.Right, () => ScrubTo(vm.ViewingPly + 1));
+        Add(Windows.System.VirtualKey.Home, () => ScrubTo(0));
+        Add(Windows.System.VirtualKey.End, () => ScrubTo(vm.History.Count));
+    }
+#else
+    void HookKeyboard() { }
+#endif
 
     // --- setup -------------------------------------------------------------
 
@@ -87,13 +122,25 @@ public partial class MainPage : ContentPage
         var s = new FastChessSession();
         s.StateChanged += (_, st) => MainThread.BeginInvokeOnMainThread(() =>
         {
+            var beforePieces = vm.State.PieceCount();
+            var grew = st.History.Count > lastHistoryCount;
             vm.ApplyBoardState(st);
+            lastHistoryCount = st.History.Count;
             RefreshHistory();
             Board.InvalidateSurface();
             EvalBar.InvalidateSurface();
             SyncAllLabels();
             if (st.GameOver) clockRunning = false;
+            if (grew)
+            {
+                var afterPieces = vm.State.PieceCount();
+                if (st.GameOver) sounds.PlayEnd();
+                else if (st.InCheck) sounds.PlayCheck();
+                else if (afterPieces < beforePieces) sounds.PlayCapture();
+                else sounds.PlayMove();
+            }
         });
+        s.RawLineReceived += (_, line) => MainThread.BeginInvokeOnMainThread(() => AppendConsole(line));
         s.EngineInfoReceived += (_, info) => MainThread.BeginInvokeOnMainThread(() =>
         {
             if (info.Engine == "analysis") vm.UpdateAnalysis(info);
@@ -155,7 +202,7 @@ public partial class MainPage : ContentPage
         BlackClockLabel.TextColor = Color.FromArgb(t.Text);
         AutoReplyLabel.TextColor = Color.FromArgb(t.Text);
         foreach (var b in new[] { NewButton, FlipButton, EnginesButton, TournamentButton, AnalyzeButton, EngineMoveButton, MoveNowButton,
-                     WatchButton, LiveButton, TakebackButton, ResignButton, OpenPgnButton, SavePgnButton, CopyFenButton, SetFenButton })
+                     ConsoleButton, SoundButton, WatchButton, LiveButton, TakebackButton, ResignButton, OpenPgnButton, SavePgnButton, CopyFenButton, SetFenButton })
         {
             b.BackgroundColor = Color.FromArgb(t.Card);
             b.TextColor = Color.FromArgb(t.Text);
@@ -176,8 +223,33 @@ public partial class MainPage : ContentPage
         }
         FenEntry.BackgroundColor = Color.FromArgb(t.Card);
         FenEntry.TextColor = Color.FromArgb(t.Text);
+        ConsoleDock.BackgroundColor = Color.FromArgb(t.Panel);
+        ConsoleLabel.TextColor = Color.FromArgb(t.Text);
         Board.InvalidateSurface();
         EvalBar.InvalidateSurface();
+    }
+
+    void AppendConsole(string line)
+    {
+        console.AppendLine(line);
+        if (console.Length > 24000)
+            console.Remove(0, console.Length - 24000);
+        ConsoleLabel.Text = console.ToString();
+        try { _ = ConsoleScroll.ScrollToAsync(0, ConsoleScroll.ContentSize.Height, false); } catch { }
+    }
+
+    void OnConsoleClicked(object? sender, EventArgs e)
+    {
+        consoleVisible = !consoleVisible;
+        ConsoleDock.IsVisible = consoleVisible;
+        ConsoleButton.Text = consoleVisible ? "Hide console" : "Console";
+    }
+
+    void OnSoundClicked(object? sender, EventArgs e)
+    {
+        sounds.Muted = !sounds.Muted;
+        SoundButton.Text = sounds.Muted ? "Sound: Off" : "Sound: On";
+        vm.SetStatus(sounds.Muted ? "Sounds muted." : "Sounds on.");
     }
 
     void SyncAllLabels()
@@ -643,9 +715,19 @@ public partial class MainPage : ContentPage
         catch (Exception ex) { vm.SetStatus(ex.Message); }
     }
 
-    void OnFlipClicked(object? sender, EventArgs e)
+    void FlipBoard()
     {
         vm.Flip();
+        Board.InvalidateSurface();
+    }
+
+    void OnFlipClicked(object? sender, EventArgs e) => FlipBoard();
+
+    void ScrubTo(int ply)
+    {
+        if (vm.BoardState is null) return;
+        vm.ShowPly(ply);
+        RefreshHistory();
         Board.InvalidateSurface();
     }
 
@@ -671,40 +753,17 @@ public partial class MainPage : ContentPage
         }
     }
 
-    void OnLiveClicked(object? sender, EventArgs e)
-    {
-        vm.ShowPly(vm.History.Count);
-        RefreshHistory();
-        Board.InvalidateSurface();
-    }
+    void OnLiveClicked(object? sender, EventArgs e) => ScrubTo(vm.History.Count);
 
-    void Scrub(int delta)
-    {
-        if (vm.BoardState is null) return;
-        vm.ShowPly(vm.ViewingPly + delta);
-        RefreshHistory();
-        Board.InvalidateSurface();
-    }
+    void Scrub(int delta) => ScrubTo(vm.ViewingPly + delta);
 
-    void OnScrubFirst(object? sender, EventArgs e)
-    {
-        if (vm.BoardState is null) return;
-        vm.ShowPly(0);
-        RefreshHistory();
-        Board.InvalidateSurface();
-    }
+    void OnScrubFirst(object? sender, EventArgs e) => ScrubTo(0);
 
     void OnScrubPrev(object? sender, EventArgs e) => Scrub(-1);
 
     void OnScrubNext(object? sender, EventArgs e) => Scrub(1);
 
-    void OnScrubLast(object? sender, EventArgs e)
-    {
-        if (vm.BoardState is null) return;
-        vm.ShowPly(vm.History.Count);
-        RefreshHistory();
-        Board.InvalidateSurface();
-    }
+    void OnScrubLast(object? sender, EventArgs e) => ScrubTo(vm.History.Count);
 
     async void OnTakebackClicked(object? sender, EventArgs e)
     {
