@@ -58,7 +58,7 @@ public class UciEngineTests : IAsyncLifetime
     {
         Assert.Equal("FakeEngine 1.0", engine.Name);
         Assert.Equal("FastChessGui Tests", engine.Author);
-        Assert.Equal(4, engine.Options.Count);
+        Assert.Equal(5, engine.Options.Count);
         var hash = engine.Options.Single(o => o.Name == "Hash");
         Assert.Equal("spin", hash.Type);
         Assert.Equal("16", hash.Default);
