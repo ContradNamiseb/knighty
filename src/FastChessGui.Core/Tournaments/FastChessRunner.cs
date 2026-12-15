@@ -137,17 +137,19 @@ public sealed class FastChessRunner : IAsyncDisposable
                     Int(root, "total_games"), Int(root, "concurrency"), Bool(root, "sprt")),
                 "game_started" => new GameStarted(
                     Int(root, "game"), Int(root, "round"), Str(root, "white"), Str(root, "black"),
-                    Str(root, "start_fen"), Strings(root, "opening")),
+                    Str(root, "start_fen"), Strings(root, "opening"), LongNull(root, "wtime"), LongNull(root, "btime")),
                 "move" => new MoveMade(
                     Int(root, "game"), Int(root, "ply"), Str(root, "side"), Str(root, "engine"),
                     Str(root, "move"), Bool(root, "legal"), Str(root, "fen"),
-                    Score(root), Int(root, "depth"), Strings(root, "pv")),
+                    Score(root), Int(root, "depth"), Strings(root, "pv"),
+                    LongNull(root, "wtime"), LongNull(root, "btime")),
                 "thinking" => Thinking(root),
                 "game_finished" => new GameFinished(
                     Int(root, "game"), Str(root, "result"), Str(root, "termination"),
                     Str(root, "reason"), Int(root, "plies")),
                 "game_aborted" => new GameAborted(Int(root, "game"), Str(root, "reason")),
                 "tournament_finished" => new TournamentFinished(Str(root, "reason"), Bool(root, "resumable")),
+                "standings" => Standings(root),
                 _ => new UnknownEvent(name, line),
             };
         }
@@ -162,6 +164,33 @@ public sealed class FastChessRunner : IAsyncDisposable
             Int(root, "game"), Int(root, "ply"), Str(root, "side"), Str(root, "engine"),
             score, Bound(root), Int(root, "depth"), Strings(root, "pv"));
     }
+
+    static StandingsUpdate Standings(JsonElement root)
+    {
+        var engines = new List<EngineStanding>();
+        if (root.TryGetProperty("engines", out var arr) && arr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var e in arr.EnumerateArray())
+            {
+                engines.Add(new EngineStanding(
+                    Str(e, "name"), Int(e, "games"), Int(e, "wins"), Int(e, "losses"), Int(e, "draws"),
+                    Double(e, "score"), Double(e, "elo"), Double(e, "elo_error")));
+            }
+        }
+        double? llr = null;
+        if (root.TryGetProperty("sprt", out var sprt) && sprt.ValueKind == JsonValueKind.Object &&
+            sprt.TryGetProperty("llr", out var l) && l.TryGetDouble(out var lv))
+            llr = lv;
+        return new StandingsUpdate(
+            Int(root, "games_played"), Int(root, "total_games"), Bool(root, "sprt_enabled"), llr, engines);
+    }
+
+    static long? LongNull(JsonElement root, string prop) =>
+        root.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt64(out var v)
+            ? v : null;
+
+    static double Double(JsonElement root, string prop) =>
+        root.TryGetProperty(prop, out var el) && el.TryGetDouble(out var v) ? v : 0.0;
 
     static UciScore? Score(JsonElement root)
     {

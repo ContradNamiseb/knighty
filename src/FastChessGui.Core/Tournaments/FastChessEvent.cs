@@ -22,7 +22,9 @@ public sealed record GameStarted(
     string White,
     string Black,
     string StartFen,
-    IReadOnlyList<string> Opening) : FastChessEvent;
+    IReadOnlyList<string> Opening,
+    long? Wtime = null,
+    long? Btime = null) : FastChessEvent;
 
 public sealed record MoveMade(
     int Game,
@@ -34,7 +36,9 @@ public sealed record MoveMade(
     string Fen,
     UciScore? Score,
     int Depth,
-    IReadOnlyList<string> Pv) : FastChessEvent;
+    IReadOnlyList<string> Pv,
+    long? Wtime = null,
+    long? Btime = null) : FastChessEvent;
 
 public sealed record ThinkingUpdate(
     int Game,
@@ -56,5 +60,16 @@ public sealed record GameFinished(
 public sealed record GameAborted(int Game, string Reason) : FastChessEvent;
 
 public sealed record TournamentFinished(string Reason, bool Resumable) : FastChessEvent;
+
+public sealed record EngineStanding(
+    string Name, int Games, int Wins, int Losses, int Draws,
+    double Score, double Elo, double EloError);
+
+public sealed record StandingsUpdate(
+    int GamesPlayed,
+    int TotalGames,
+    bool SprtEnabled,
+    double? SprtLlr,
+    IReadOnlyList<EngineStanding> Engines) : FastChessEvent;
 
 public sealed record UnknownEvent(string Name, string Raw) : FastChessEvent;

@@ -9,7 +9,7 @@ public partial class MainPage : ContentPage
     const string StartPos = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
     readonly MainViewModel vm;
-    readonly EngineRegistry registry = new(EngineRegistry.DefaultPath);
+    readonly EngineRegistry registry = AppState.Registry;
     FastChessSession? session;
     IDispatcherTimer? clockTimer;
 
@@ -32,7 +32,7 @@ public partial class MainPage : ContentPage
     public MainPage()
     {
         InitializeComponent();
-        vm = new MainViewModel(new ThemeManager(ThemeLoader.LoadEmbedded(), "Neon Lime"));
+        vm = new MainViewModel(AppState.Themes);
         BindingContext = vm;
         Board.ViewModel = vm;
         EvalBar.ViewModel = vm;
@@ -51,9 +51,16 @@ public partial class MainPage : ContentPage
         SyncAllLabels();
     }
 
+    bool windowHooked;
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!windowHooked && Window is not null)
+        {
+            Window.Destroying += OnWindowDestroying;
+            windowHooked = true;
+        }
         RefreshEngines();
         if (clockTimer is null)
         {
@@ -115,6 +122,7 @@ public partial class MainPage : ContentPage
 
     void RefreshEngines()
     {
+        registry.Reload();
         var names = registry.Engines.Select(e => e.Name).ToList();
         var current = EnginePicker.SelectedItem as string;
         EnginePicker.ItemsSource = names;
@@ -146,7 +154,7 @@ public partial class MainPage : ContentPage
         WhiteClockLabel.TextColor = Color.FromArgb(t.Text);
         BlackClockLabel.TextColor = Color.FromArgb(t.Text);
         AutoReplyLabel.TextColor = Color.FromArgb(t.Text);
-        foreach (var b in new[] { NewButton, FlipButton, EnginesButton, AnalyzeButton, EngineMoveButton, MoveNowButton,
+        foreach (var b in new[] { NewButton, FlipButton, EnginesButton, TournamentButton, AnalyzeButton, EngineMoveButton, MoveNowButton,
                      WatchButton, LiveButton, TakebackButton, ResignButton, OpenPgnButton, SavePgnButton, CopyFenButton, SetFenButton })
         {
             b.BackgroundColor = Color.FromArgb(t.Card);
@@ -247,7 +255,48 @@ public partial class MainPage : ContentPage
         if (!sessionReady || session is null) { vm.SetStatus("No fastchess session."); return false; }
         if (vm.IsViewingHistory) { vm.SetStatus("Viewing history — press Live to move."); return false; }
         if (vm.GameOver || localGameOver) { vm.SetStatus("Game over — start a new game."); return false; }
+        if (watchOn) { vm.SetStatus("Engine watch is running — stop the watch to play."); return false; }
+        if (engineThinking) { vm.SetStatus("Engine is thinking…"); return false; }
         return true;
+    }
+
+    void OnWindowDestroying(object? sender, EventArgs e)
+    {
+        try { clockTimer?.Stop(); } catch { }
+        if (session is not null)
+        {
+            try { session.DisposeAsync().AsTask().Wait(2500); } catch { }
+            session = null;
+            sessionReady = false;
+        }
+    }
+
+    // Stop any running play search / watch match before changing position or
+    // starting a new game. Clears flags BEFORE stop so stale bestmove events
+    // (emitted by engine_stop) are ignored by HandleBestMoveAsync.
+    async Task StopActivePlayAndWatchAsync()
+    {
+        if (session is null || !sessionReady)
+        {
+            engineThinking = false;
+            watchOn = false;
+            watchThinking = false;
+            return;
+        }
+        if (engineThinking)
+        {
+            engineThinking = false;
+            try { await session.EngineStopAsync("play"); } catch { }
+        }
+        if (watchOn || watchThinking)
+        {
+            watchOn = false;
+            watchThinking = false;
+            WatchButton.Text = "Watch";
+            ApplyTheme();
+            try { if (watchALoaded) await session.EngineStopAsync("engineA"); } catch { }
+            try { if (watchBLoaded) await session.EngineStopAsync("engineB"); } catch { }
+        }
     }
 
     async Task TryHumanMoveAsync(string from, string to)
@@ -375,6 +424,8 @@ public partial class MainPage : ContentPage
     async void OnEnginePicked(object? sender, EventArgs e)
     {
         if (!sessionReady || session is null) return;
+        if (watchOn)
+            await StopWatchAsync("Engine changed.");
         if (analysisOn)
         {
             analysisOn = false;
@@ -385,9 +436,23 @@ public partial class MainPage : ContentPage
         {
             if (analysisLoaded) { await session.EngineUnloadAsync("analysis"); analysisLoaded = false; }
             if (playLoaded) { await session.EngineUnloadAsync("play"); playLoaded = false; }
+            if (watchALoaded) { await session.EngineUnloadAsync("engineA"); watchALoaded = false; }
         }
         catch { }
         vm.SetStatus(EnginePicker.SelectedItem is string n ? $"Engine: {n}" : "No engine selected.");
+    }
+
+    async void OnOpponentPicked(object? sender, EventArgs e)
+    {
+        if (!sessionReady || session is null) return;
+        if (watchOn)
+            await StopWatchAsync("Opponent changed.");
+        try
+        {
+            if (watchBLoaded) { await session.EngineUnloadAsync("engineB"); watchBLoaded = false; }
+        }
+        catch { }
+        vm.SetStatus(OpponentPicker.SelectedItem is string n ? $"Opponent: {n}" : "No opponent selected.");
     }
 
     void OnAutoReplyToggled(object? sender, ToggledEventArgs e)
@@ -445,6 +510,8 @@ public partial class MainPage : ContentPage
         }
         if (bm.Engine != "play")
             return;
+        if (!engineThinking)
+            return; // stale bestmove from a stopped search (reset/resign)
         engineThinking = false;
         if (!bm.Ok || string.IsNullOrWhiteSpace(bm.Move) || session is null || localGameOver)
             return;
@@ -562,9 +629,9 @@ public partial class MainPage : ContentPage
         if (session is null || !sessionReady) return;
         try
         {
+            await StopActivePlayAndWatchAsync();
             await session.SetPositionAsync();
             localGameOver = false;
-            engineThinking = false;
             clockRunning = true;
             whiteMs = blackMs = 300_000;
             vm.ResetAnalysis();
@@ -585,6 +652,11 @@ public partial class MainPage : ContentPage
     async void OnEnginesClicked(object? sender, EventArgs e)
     {
         await Shell.Current.GoToAsync(nameof(EnginesPage));
+    }
+
+    async void OnTournamentClicked(object? sender, EventArgs e)
+    {
+        await Shell.Current.GoToAsync(nameof(TournamentPage));
     }
 
     void OnHistorySelected(object? sender, SelectionChangedEventArgs e)
@@ -643,6 +715,7 @@ public partial class MainPage : ContentPage
         moves.RemoveRange(moves.Count - remove, remove);
         try
         {
+            await StopActivePlayAndWatchAsync();
             var start = vm.StartFen == StartPos ? null : vm.StartFen;
             await session.SetPositionAsync(start, moves);
             localGameOver = false;
@@ -653,9 +726,10 @@ public partial class MainPage : ContentPage
         catch (Exception ex) { vm.SetStatus(ex.Message); }
     }
 
-    void OnResignClicked(object? sender, EventArgs e)
+    async void OnResignClicked(object? sender, EventArgs e)
     {
         if (!sessionReady || vm.GameOver || localGameOver) return;
+        await StopActivePlayAndWatchAsync();
         localGameOver = true;
         clockRunning = false;
         vm.SetStatus("You resigned.");
@@ -670,8 +744,11 @@ public partial class MainPage : ContentPage
             var result = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Open PGN" });
             if (result is null) return;
             var pgn = await File.ReadAllTextAsync(result.FullPath);
+            await StopActivePlayAndWatchAsync();
             await session.ImportPgnAsync(pgn);
             localGameOver = false;
+            if (playLoaded) await session.EngineNewGameAsync("play");
+            if (analysisOn) await RestartAnalysisAsync();
             vm.SetStatus($"Loaded PGN: {result.FileName}");
         }
         catch (Exception ex) { vm.SetStatus($"PGN import failed: {ex.Message}"); }
@@ -706,8 +783,10 @@ public partial class MainPage : ContentPage
         if (string.IsNullOrEmpty(fen)) { vm.SetStatus("Paste a FEN first."); return; }
         try
         {
+            await StopActivePlayAndWatchAsync();
             await session.SetPositionAsync(fen);
             localGameOver = false;
+            if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
             vm.SetStatus("Position set from FEN.");
         }

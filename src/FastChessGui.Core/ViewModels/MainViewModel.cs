@@ -110,8 +110,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
         var pv = info.PvSan.Count > 0 ? string.Join(' ', info.PvSan) : string.Join(' ', info.Pv);
         analysisLines[info.MultiPv] = $"{info.MultiPv}. {info.ScoreText}  d{info.Depth}  {pv}";
         AnalysisText = string.Join('\n', analysisLines.OrderBy(kv => kv.Key).Select(kv => kv.Value));
-        EvalText = info.ScoreText;
-        EngineText = $"{info.Engine} · depth {info.Depth} · {(info.Nodes ?? 0) / 1000} kn · {pv}";
+        // Only MultiPV line 1 drives the eval bar/engine header, otherwise
+        // the bar flickers between every line as updates arrive.
+        if (info.MultiPv == 1)
+        {
+            EvalText = info.ScoreText;
+            EngineText = $"{info.Engine} · depth {info.Depth} · {(info.Nodes ?? 0) / 1000} kn · {pv}";
+        }
     }
 
     // Playing-engine info (no MultiPV list pollution).

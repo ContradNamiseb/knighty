@@ -31,6 +31,8 @@ public sealed class EngineRegistry
 
     public IReadOnlyList<EngineRecord> Engines => engines;
 
+    public void Reload() => Load();
+
     public static string DefaultPath =>
         System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FastChessGui.TournamentPage"
+             Title="Tournament Manager">
+    <Grid RowDefinitions="*,Auto" Padding="12" RowSpacing="8">
+        <ScrollView Grid.Row="0">
+            <VerticalStackLayout Spacing="8">
+                <Label Text="Tournament Manager" FontSize="22" FontAttributes="Bold" />
+                <Label Text="Engines (select 2 or more)" FontAttributes="Bold" />
+                <CollectionView x:Name="EngineList" HeightRequest="130" SelectionMode="Multiple">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <HorizontalStackLayout Spacing="8" Padding="4">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                <Label Text="{Binding Path}" FontSize="11" />
+                            </HorizontalStackLayout>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <Label Text="Type" VerticalOptions="Center" />
+                    <Picker Grid.Column="1" x:Name="TypePicker" />
+                    <Label Grid.Row="1" Text="Rounds / games" VerticalOptions="Center" />
+                    <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Spacing="6">
+                        <Entry x:Name="RoundsEntry" Text="1" WidthRequest="70" Keyboard="Numeric" />
+                        <Entry x:Name="GamesEntry" Text="2" WidthRequest="70" Keyboard="Numeric" />
+                        <Label Text="TC" VerticalOptions="Center" />
+                        <Entry x:Name="TcEntry" Text="10+0.1" WidthRequest="110" />
+                        <Label Text="Conc." VerticalOptions="Center" />
+                        <Entry x:Name="ConcEntry" Text="1" WidthRequest="60" Keyboard="Numeric" />
+                    </HorizontalStackLayout>
+                    <Label Grid.Row="2" Text="Opening book" VerticalOptions="Center" />
+                    <HorizontalStackLayout Grid.Row="2" Grid.Column="1" Spacing="6">
+                        <Entry x:Name="BookEntry" Placeholder="EPD/PGN path (optional)" HorizontalOptions="FillAndExpand" />
+                        <Button x:Name="BookButton" Text="Browse…" Clicked="OnBrowseBook" />
+                        <Picker x:Name="BookFormatPicker" WidthRequest="80" />
+                    </HorizontalStackLayout>
+                    <Label Grid.Row="3" Text="PGN output" VerticalOptions="Center" />
+                    <HorizontalStackLayout Grid.Row="3" Grid.Column="1" Spacing="6">
+                        <Entry x:Name="PgnEntry" Placeholder="PGN output path (optional)" HorizontalOptions="FillAndExpand" />
+                        <Button x:Name="PgnButton" Text="Browse…" Clicked="OnBrowsePgn" />
+                    </HorizontalStackLayout>
+                </Grid>
+
+                <HorizontalStackLayout Spacing="10">
+                    <CheckBox x:Name="DrawCheck" />
+                    <Label Text="Draw adjudication: move" VerticalOptions="Center" />
+                    <Entry x:Name="DrawMoveEntry" Text="40" WidthRequest="55" Keyboard="Numeric" />
+                    <Label Text="count" VerticalOptions="Center" />
+                    <Entry x:Name="DrawCountEntry" Text="8" WidthRequest="55" Keyboard="Numeric" />
+                    <Label Text="score cp" VerticalOptions="Center" />
+                    <Entry x:Name="DrawScoreEntry" Text="10" WidthRequest="55" Keyboard="Numeric" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="10">
+                    <CheckBox x:Name="ResignCheck" />
+                    <Label Text="Resign adjudication: movecount" VerticalOptions="Center" />
+                    <Entry x:Name="ResignCountEntry" Text="3" WidthRequest="55" Keyboard="Numeric" />
+                    <Label Text="score cp" VerticalOptions="Center" />
+                    <Entry x:Name="ResignScoreEntry" Text="600" WidthRequest="65" Keyboard="Numeric" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="10">
+                    <CheckBox x:Name="SprtCheck" />
+                    <Label Text="SPRT: elo0" VerticalOptions="Center" />
+                    <Entry x:Name="Elo0Entry" Text="0" WidthRequest="60" />
+                    <Label Text="elo1" VerticalOptions="Center" />
+                    <Entry x:Name="Elo1Entry" Text="5" WidthRequest="60" />
+                    <Label Text="alpha" VerticalOptions="Center" />
+                    <Entry x:Name="AlphaEntry" Text="0.05" WidthRequest="65" />
+                    <Label Text="beta" VerticalOptions="Center" />
+                    <Entry x:Name="BetaEntry" Text="0.05" WidthRequest="65" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="8">
+                    <Label Text="Config resume path (optional)" VerticalOptions="Center" />
+                    <Entry x:Name="ConfigEntry" Placeholder="-config file=..." WidthRequest="320" />
+                </HorizontalStackLayout>
+
+                <HorizontalStackLayout Spacing="8">
+                    <Button x:Name="StartButton" Text="Start tournament" Clicked="OnStart" />
+                    <Button x:Name="StopButton" Text="Stop / Abort" Clicked="OnStop" IsEnabled="False" />
+                </HorizontalStackLayout>
+                <Label x:Name="StatusLabel" FontSize="12" />
+
+                <Label Text="Standings" FontAttributes="Bold" />
+                <CollectionView x:Name="StandingsList" HeightRequest="140">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Label Text="{Binding .}" FontFamily="Consolas" FontSize="12" Padding="4,1" />
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <Label Text="Active games (live)" FontAttributes="Bold" />
+                <CollectionView x:Name="ActiveList" HeightRequest="120">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Label Text="{Binding .}" FontFamily="Consolas" FontSize="12" Padding="4,1" />
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Label Grid.Row="1" x:Name="FooterLabel" FontSize="11"
+               Text="Events stream from fastchess -events (schema 1); standings update per completed game pair." />
+    </Grid>
+</ContentPage>

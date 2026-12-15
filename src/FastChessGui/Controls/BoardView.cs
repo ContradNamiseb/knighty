@@ -58,7 +58,13 @@ public class BoardView : SKCanvasView
             pressSquare = PointToSquare(e.Location);
             return;
         }
-        if (e.ActionType is SKTouchAction.Released or SKTouchAction.Cancelled)
+        if (e.ActionType == SKTouchAction.Cancelled)
+        {
+            e.Handled = true;
+            pressSquare = null;
+            return;
+        }
+        if (e.ActionType is SKTouchAction.Released)
         {
             e.Handled = true;
             var from = pressSquare;

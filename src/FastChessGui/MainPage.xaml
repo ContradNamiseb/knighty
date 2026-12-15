@@ -10,9 +10,10 @@
                 <Button x:Name="NewButton" Text="New game" Clicked="OnNewClicked" />
                 <Button x:Name="FlipButton" Text="Flip" Clicked="OnFlipClicked" />
                 <Button x:Name="EnginesButton" Text="Engines" Clicked="OnEnginesClicked" />
+                <Button x:Name="TournamentButton" Text="Tournament" Clicked="OnTournamentClicked" />
                 <Button x:Name="AnalyzeButton" Text="Analyze" Clicked="OnAnalyzeClicked" />
                 <Picker x:Name="EnginePicker" Title="Engine" WidthRequest="150" SelectedIndexChanged="OnEnginePicked" />
-                <Picker x:Name="OpponentPicker" Title="Opponent" WidthRequest="140" />
+                <Picker x:Name="OpponentPicker" Title="Opponent" WidthRequest="140" SelectedIndexChanged="OnOpponentPicked" />
                 <Button x:Name="WatchButton" Text="Watch" Clicked="OnWatchClicked" />
                 <Picker x:Name="MultiPvPicker" Title="MultiPV" WidthRequest="90" SelectedIndexChanged="OnMultiPvChanged" />
                 <Label x:Name="AutoReplyLabel" Text="Auto reply" VerticalOptions="Center" />

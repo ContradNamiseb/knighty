@@ -5,7 +5,7 @@ namespace FastChessGui;
 
 public partial class EnginesPage : ContentPage
 {
-    readonly EngineRegistry registry = new(EngineRegistry.DefaultPath);
+    readonly EngineRegistry registry = AppState.Registry;
     EngineRecord? selected;
 
     public EnginesPage()
@@ -32,7 +32,7 @@ public partial class EnginesPage : ContentPage
     {
         try
         {
-            var theme = new ThemeManager(ThemeLoader.LoadEmbedded(), "Neon Lime").Current;
+            var theme = AppState.Themes.Current;
             BackgroundColor = Color.FromArgb(theme.Background);
             StatusLabel.TextColor = Color.FromArgb(theme.Muted);
         }

@@ -8,6 +8,7 @@ public partial class App : Application
 	{
 		InitializeComponent();
 		Routing.RegisterRoute(nameof(EnginesPage), typeof(EnginesPage));
+		Routing.RegisterRoute(nameof(TournamentPage), typeof(TournamentPage));
 	}
 
 	protected override Window CreateWindow(IActivationState? activationState)
