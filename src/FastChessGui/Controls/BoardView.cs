@@ -28,6 +28,10 @@ public class BoardView : SKCanvasView
     }
 
     readonly PieceArt art = new();
+    string? pressSquare;
+
+    public event Action<string>? SquareTapped;
+    public event Action<string, string>? MoveDropped;
 
     protected override void OnPropertyChanged(string? propertyName = null)
     {
@@ -36,7 +40,9 @@ public class BoardView : SKCanvasView
             ViewModel.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(MainViewModel.State) or nameof(MainViewModel.Theme)
-                    or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Selected))
+                    or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Selected)
+                    or nameof(MainViewModel.LegalMoves) or nameof(MainViewModel.InCheck)
+                    or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.BoardState))
                     InvalidateSurface();
             };
     }
@@ -44,14 +50,27 @@ public class BoardView : SKCanvasView
     protected override void OnTouch(SKTouchEventArgs e)
     {
         base.OnTouch(e);
-        if (e.ActionType != SKTouchAction.Pressed || ViewModel is null)
+        if (ViewModel is null)
             return;
-        e.Handled = true;
-        var square = PointToSquare(e.Location);
-        if (square is not null && ViewModel.ClickSquare(square) is not null)
-            InvalidateSurface();
-        else
-            InvalidateSurface();
+        if (e.ActionType == SKTouchAction.Pressed)
+        {
+            e.Handled = true;
+            pressSquare = PointToSquare(e.Location);
+            return;
+        }
+        if (e.ActionType is SKTouchAction.Released or SKTouchAction.Cancelled)
+        {
+            e.Handled = true;
+            var from = pressSquare;
+            pressSquare = null;
+            if (from is null)
+                return;
+            var to = PointToSquare(e.Location);
+            if (to is not null && to != from)
+                MoveDropped?.Invoke(from, to);
+            else if (to == from)
+                SquareTapped?.Invoke(from);
+        }
     }
 
     string? PointToSquare(SKPoint p)
@@ -90,15 +109,39 @@ public class BoardView : SKCanvasView
 
         var lastFrom = -1;
         var lastTo = -1;
-        if (vm?.State.Moves.Count > 0)
+        string? lastUci = null;
+        if (vm?.BoardState is not null)
         {
-            var last = vm.State.Moves[^1];
-            lastFrom = GameState.Square(last[..2]);
-            lastTo = GameState.Square(last.Substring(2, 2));
+            var ply = vm.ViewingPly;
+            if (ply > 0 && ply <= vm.BoardState.History.Count)
+                lastUci = vm.BoardState.History[ply - 1].Uci;
+        }
+        else if (vm?.State.Moves.Count > 0)
+        {
+            lastUci = vm.State.Moves[^1];
+        }
+        if (lastUci is { Length: >= 4 })
+        {
+            lastFrom = GameState.Square(lastUci[..2]);
+            lastTo = GameState.Square(lastUci.Substring(2, 2));
         }
         var selected = -1;
         if (vm?.Selected is not null)
             selected = GameState.Square(vm.Selected);
+
+        var kingInCheck = -1;
+        if (vm is not null && vm.InCheck && !vm.IsViewingHistory)
+        {
+            for (var i = 0; i < 64; i++)
+            {
+                var p = vm.State[i % 8, i / 8];
+                if (p is not null && p.Kind == PieceKind.King && p.Side == vm.State.SideToMove)
+                {
+                    kingInCheck = i;
+                    break;
+                }
+            }
+        }
 
         using var fill = new SKPaint { Style = SKPaintStyle.Fill };
         for (var file = 0; file < 8; file++)
@@ -118,6 +161,11 @@ public class BoardView : SKCanvasView
                 if (idx == selected)
                 {
                     fill.Color = lastMove.WithAlpha(190);
+                    canvas.DrawRect(ox + df * sq, oy + dr * sq, sq, sq, fill);
+                }
+                if (idx == kingInCheck)
+                {
+                    fill.Color = SKColor.Parse("#e05555").WithAlpha(140);
                     canvas.DrawRect(ox + df * sq, oy + dr * sq, sq, sq, fill);
                 }
             }
@@ -166,6 +214,29 @@ public class BoardView : SKCanvasView
                 {
                     DrawGlyph(canvas, piece, ox + df * sq + sq / 2, oy + dr * sq + sq / 2, sq);
                 }
+            }
+        }
+
+        // Legal-move indicators: dots on empty targets, rings on captures.
+        if (vm is not null && vm.Selected is not null && !vm.IsViewingHistory)
+        {
+            using var dot = new SKPaint { Style = SKPaintStyle.Fill, IsAntialias = true, Color = lastMove.WithAlpha(180) };
+            using var ring = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = sq * 0.06f, IsAntialias = true, Color = lastMove.WithAlpha(190) };
+            foreach (var move in vm.LegalMoves)
+            {
+                if (move.Length < 4 || !move.StartsWith(vm.Selected, StringComparison.Ordinal))
+                    continue;
+                var to = GameState.Square(move.Substring(2, 2));
+                var file = to % 8;
+                var rank = to / 8;
+                var df = flipped ? 7 - file : file;
+                var dr = flipped ? rank : 7 - rank;
+                var cx = ox + df * sq + sq / 2;
+                var cy = oy + dr * sq + sq / 2;
+                if (vm.State[file, rank] is null)
+                    canvas.DrawCircle(cx, cy, sq * 0.14f, dot);
+                else
+                    canvas.DrawCircle(cx, cy, sq * 0.40f, ring);
             }
         }
     }

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using FastChessGui.Models;
+using FastChessGui.Session;
 using FastChessGui.Themes;
 using FastChessGui.Tournaments;
 using FastChessGui.Uci;
@@ -14,9 +15,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
 {
     readonly GameState scratch = new();
     readonly Dictionary<int, GameState> games = new();
+    readonly Dictionary<int, string> analysisLines = new();
     int activeGameId = -1;
     string? selected;
     bool flipped;
+    ChessBoardState? boardState;
+    int viewingPly = -1;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -29,6 +33,105 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     public Theme Theme => Themes.Current;
+
+    public ChessBoardState? BoardState => boardState;
+    public IReadOnlyList<string> LegalMoves => boardState?.LegalMoves ?? Array.Empty<string>();
+    public IReadOnlyList<string> LegalSan => boardState?.LegalSan ?? Array.Empty<string>();
+    public IReadOnlyList<HistoryEntry> History => boardState?.History ?? Array.Empty<HistoryEntry>();
+    public bool InCheck => boardState?.InCheck ?? false;
+    public bool GameOver => boardState?.GameOver ?? false;
+    public string Result => boardState?.Result ?? "ongoing";
+    public string Termination => boardState?.Termination ?? "none";
+    public bool IsViewingHistory => boardState is not null && viewingPly >= 0 && viewingPly < boardState.History.Count;
+    public int ViewingPly => viewingPly;
+    public string StartFen => boardState?.StartFen ?? "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    // Apply the daemon's state reply (the daemon owns legal moves + history).
+    public void ApplyBoardState(ChessBoardState s)
+    {
+        boardState = s;
+        viewingPly = s.History.Count;
+        selected = null;
+        scratch.LoadFen(s.Fen);
+        RefreshMovesText();
+        OnPropertyChanged(nameof(BoardState));
+        OnPropertyChanged(nameof(LegalMoves));
+        OnPropertyChanged(nameof(LegalSan));
+        OnPropertyChanged(nameof(History));
+        OnPropertyChanged(nameof(InCheck));
+        OnPropertyChanged(nameof(GameOver));
+        OnPropertyChanged(nameof(IsViewingHistory));
+        OnPropertyChanged(nameof(ViewingPly));
+        OnPropertyChanged(nameof(Selected));
+        OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StartFen));
+        if (s.GameOver)
+        {
+            StatusText = $"Game over: {s.Result} ({s.Termination})";
+            ScoreText = s.Result;
+        }
+    }
+
+    public void ShowPly(int ply)
+    {
+        if (boardState is null)
+            return;
+        ply = Math.Clamp(ply, 0, boardState.History.Count);
+        viewingPly = ply;
+        var fen = ply == 0 ? boardState.StartFen : boardState.History[ply - 1].Fen;
+        scratch.LoadFen(fen);
+        selected = null;
+        StatusText = ply == boardState.History.Count
+            ? "Live position."
+            : $"Viewing ply {ply} of {boardState.History.Count} — return to live to move.";
+        OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(Selected));
+        OnPropertyChanged(nameof(ViewingPly));
+        OnPropertyChanged(nameof(IsViewingHistory));
+    }
+
+    public void SelectSquare(string? square)
+    {
+        selected = square;
+        OnPropertyChanged(nameof(Selected));
+    }
+
+    public void SetStatus(string text) => StatusText = text;
+
+    public void ResetAnalysis()
+    {
+        analysisLines.Clear();
+        AnalysisText = string.Empty;
+    }
+
+    // Analysis dock updates (one line per MultiPV index).
+    public void UpdateAnalysis(EngineInfo info)
+    {
+        var pv = info.PvSan.Count > 0 ? string.Join(' ', info.PvSan) : string.Join(' ', info.Pv);
+        analysisLines[info.MultiPv] = $"{info.MultiPv}. {info.ScoreText}  d{info.Depth}  {pv}";
+        AnalysisText = string.Join('\n', analysisLines.OrderBy(kv => kv.Key).Select(kv => kv.Value));
+        EvalText = info.ScoreText;
+        EngineText = $"{info.Engine} · depth {info.Depth} · {(info.Nodes ?? 0) / 1000} kn · {pv}";
+    }
+
+    // Playing-engine info (no MultiPV list pollution).
+    public void ApplyPlayInfo(EngineInfo info)
+    {
+        EvalText = info.ScoreText;
+        var pv = info.PvSan.Count > 0 ? string.Join(' ', info.PvSan) : string.Join(' ', info.Pv);
+        EngineText = $"{info.Engine} · depth {info.Depth} · {(info.Nodes ?? 0) / 1000} kn · {pv}";
+    }
+
+    public string CurrentFen => boardState?.Fen ?? string.Empty;
+
+    public IReadOnlyList<HistoryEntry> AnalysisHistory => boardState?.History ?? Array.Empty<HistoryEntry>();
+
+    string analysisText = string.Empty;
+    public string AnalysisText
+    {
+        get => analysisText;
+        private set { analysisText = value; OnPropertyChanged(); }
+    }
 
     // The board under the user's eyes: the active tournament game, or the
     // local scratch game before any GameStarted arrives. Moves from other
@@ -207,6 +310,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
     void RefreshMovesText()
     {
         var sb = new System.Text.StringBuilder();
+        if (boardState is not null)
+        {
+            var entries = boardState.History;
+            for (var i = 0; i < entries.Count; i += 2)
+            {
+                sb.Append($"{i / 2 + 1}. {entries[i].San}");
+                if (i + 1 < entries.Count)
+                    sb.Append($" {entries[i + 1].San}");
+                sb.AppendLine();
+            }
+            MovesText = sb.ToString().TrimEnd();
+            return;
+        }
         var moves = State.Moves;
         for (var i = 0; i < moves.Count; i += 2)
         {

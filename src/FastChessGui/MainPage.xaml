@@ -4,30 +4,72 @@
              xmlns:controls="clr-namespace:FastChessGui.Controls"
              x:Class="FastChessGui.MainPage"
              Title="FastChess GUI">
-    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto" Padding="8" RowSpacing="8">
-        <HorizontalStackLayout Grid.Row="0" Spacing="8">
-            <Button x:Name="NewButton" Text="New game" Clicked="OnNewClicked" />
-            <Button x:Name="FlipButton" Text="Flip board" Clicked="OnFlipClicked" />
-            <Picker x:Name="ThemePicker" Title="Theme" SelectedIndexChanged="OnThemePicked" />
-        </HorizontalStackLayout>
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto,Auto" Padding="8" RowSpacing="8">
+        <ScrollView Grid.Row="0" Orientation="Horizontal">
+            <HorizontalStackLayout Spacing="6">
+                <Button x:Name="NewButton" Text="New game" Clicked="OnNewClicked" />
+                <Button x:Name="FlipButton" Text="Flip" Clicked="OnFlipClicked" />
+                <Button x:Name="EnginesButton" Text="Engines" Clicked="OnEnginesClicked" />
+                <Button x:Name="AnalyzeButton" Text="Analyze" Clicked="OnAnalyzeClicked" />
+                <Picker x:Name="EnginePicker" Title="Engine" WidthRequest="150" SelectedIndexChanged="OnEnginePicked" />
+                <Picker x:Name="OpponentPicker" Title="Opponent" WidthRequest="140" />
+                <Button x:Name="WatchButton" Text="Watch" Clicked="OnWatchClicked" />
+                <Picker x:Name="MultiPvPicker" Title="MultiPV" WidthRequest="90" SelectedIndexChanged="OnMultiPvChanged" />
+                <Label x:Name="AutoReplyLabel" Text="Auto reply" VerticalOptions="Center" />
+                <Switch x:Name="AutoReplySwitch" Toggled="OnAutoReplyToggled" />
+                <Button x:Name="EngineMoveButton" Text="Engine move" Clicked="OnEngineMoveClicked" />
+                <Button x:Name="MoveNowButton" Text="Move now" Clicked="OnMoveNowClicked" />
+                <Picker x:Name="ThemePicker" Title="Theme" WidthRequest="140" SelectedIndexChanged="OnThemePicked" />
+            </HorizontalStackLayout>
+        </ScrollView>
 
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,300" ColumnSpacing="8">
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,340" ColumnSpacing="8">
             <controls:EvalBarView x:Name="EvalBar" WidthRequest="26" />
             <controls:BoardView x:Name="Board" Grid.Column="1" />
-            <VerticalStackLayout Grid.Column="2" Spacing="6">
+
+            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto,*,Auto" RowSpacing="5">
                 <Label x:Name="EvalLabel" FontSize="22" FontAttributes="Bold" />
-                <Label x:Name="EngineLabel" FontSize="12" />
-                <BoxView HeightRequest="1" />
-                <Label Text="Game" FontAttributes="Bold" />
-                <ScrollView HeightRequest="220">
-                    <Label x:Name="MovesLabel" FontFamily="Consolas" FontSize="13" />
-                </ScrollView>
-                <BoxView HeightRequest="1" />
-                <Label x:Name="ScoreLabel" FontSize="13" />
-                <Label x:Name="StatusLabel" FontSize="12" />
-            </VerticalStackLayout>
+                <Label x:Name="EngineLabel" Grid.Row="1" FontSize="12" />
+                <Border Grid.Row="2" StrokeThickness="1" Padding="6">
+                    <ScrollView>
+                        <Label x:Name="AnalysisLabel" FontFamily="Consolas" FontSize="12" />
+                    </ScrollView>
+                </Border>
+
+                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <Label x:Name="GameLabel" Text="Game" FontAttributes="Bold" />
+                    <HorizontalStackLayout Grid.Column="1" Spacing="4">
+                        <Button x:Name="LiveButton" Text="Live" FontSize="11" Padding="6,2" Clicked="OnLiveClicked" />
+                        <Button Text="|◀" FontSize="11" Padding="6,2" Clicked="OnScrubFirst" />
+                        <Button Text="◀" FontSize="11" Padding="6,2" Clicked="OnScrubPrev" />
+                        <Button Text="▶" FontSize="11" Padding="6,2" Clicked="OnScrubNext" />
+                        <Button Text="▶|" FontSize="11" Padding="6,2" Clicked="OnScrubLast" />
+                    </HorizontalStackLayout>
+                </Grid>
+
+                <CollectionView Grid.Row="4" x:Name="HistoryList" SelectionMode="Single" SelectionChanged="OnHistorySelected" />
+
+                <Grid Grid.Row="5" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <HorizontalStackLayout Spacing="6">
+                        <Button x:Name="TakebackButton" Text="Takeback" Clicked="OnTakebackClicked" />
+                        <Button x:Name="ResignButton" Text="Resign" Clicked="OnResignClicked" />
+                        <Button x:Name="OpenPgnButton" Text="Open PGN" Clicked="OnOpenPgnClicked" />
+                        <Button x:Name="SavePgnButton" Text="Save PGN" Clicked="OnSavePgnClicked" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Grid.Row="1" Spacing="6">
+                        <Button x:Name="CopyFenButton" Text="Copy FEN" Clicked="OnCopyFenClicked" />
+                        <Button x:Name="SetFenButton" Text="Set FEN" Clicked="OnSetFenClicked" />
+                    </HorizontalStackLayout>
+                    <Entry Grid.Row="2" x:Name="FenEntry" Placeholder="Paste a FEN to load a position…" FontSize="12" />
+                </Grid>
+            </Grid>
         </Grid>
 
-        <Label Grid.Row="2" x:Name="FooterLabel" FontSize="11" />
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Label x:Name="WhiteClockLabel" FontFamily="Consolas" FontSize="16" Text="5:00" />
+            <Label x:Name="ScoreLabel" Grid.Column="1" HorizontalOptions="Center" FontAttributes="Bold" FontSize="15" />
+            <Label x:Name="BlackClockLabel" Grid.Column="2" FontFamily="Consolas" FontSize="16" Text="5:00" />
+        </Grid>
+        <Label Grid.Row="3" x:Name="FooterLabel" FontSize="11" />
     </Grid>
 </ContentPage>

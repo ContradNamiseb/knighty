@@ -1,3 +1,4 @@
+using FastChessGui.Session;
 using FastChessGui.Themes;
 using FastChessGui.Tournaments;
 using FastChessGui.Uci;
@@ -131,5 +132,47 @@ public class MainViewModelTests
         vm.NewGame();
         Assert.Equal(32, vm.State.PieceCount());
         Assert.Equal(Models.Side.White, vm.State.SideToMove);
+    }
+
+    [Fact]
+    public void BoardState_HistoryScrub_AndAnalysis()
+    {
+        var vm = Create();
+        const string start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+        const string afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+        const string afterE5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+        var state = new ChessBoardState(afterE5, start, "white", false, false, "ongoing", "none",
+            new[] { "e2e4", "d2d4" }, new[] { "e4", "d4" },
+            new[] { new HistoryEntry("e2e4", "e4", afterE4), new HistoryEntry("e7e5", "e5", afterE5) });
+        vm.ApplyBoardState(state);
+        Assert.Equal(2, vm.History.Count);
+        Assert.Equal(2, vm.LegalMoves.Count);
+        Assert.False(vm.IsViewingHistory);
+        Assert.Contains("1. e4 e5", vm.MovesText);
+        Assert.Contains("e4", vm.MovesText);
+
+        vm.ShowPly(1);
+        Assert.True(vm.IsViewingHistory);
+        Assert.Equal(1, vm.ViewingPly);
+        Assert.NotNull(vm.State["e4"]);
+        Assert.Null(vm.State["e5"]);
+        vm.ShowPly(2);
+        Assert.False(vm.IsViewingHistory);
+
+        vm.UpdateAnalysis(new EngineInfo("analysis", 12, 20, false, 31, 1000, 5000, 20, 2, new[] { "e2e4" }, new[] { "e4" }, null));
+        vm.UpdateAnalysis(new EngineInfo("analysis", 14, 22, false, 28, 2000, 6000, 30, 1, new[] { "d2d4" }, new[] { "d4" }, null));
+        Assert.Contains("1. +0.28", vm.AnalysisText);
+        Assert.Contains("2. +0.31", vm.AnalysisText);
+        Assert.Equal("+0.28", vm.EvalText);
+    }
+
+    [Fact]
+    public void BoardState_GameOver_SetsScore()
+    {
+        var vm = Create();
+        var state = ChessBoardState.Empty with { GameOver = true, Result = "1-0", Termination = "checkmate" };
+        vm.ApplyBoardState(state);
+        Assert.Equal("1-0", vm.ScoreText);
+        Assert.Contains("checkmate", vm.StatusText);
     }
 }

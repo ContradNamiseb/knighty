@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FastChessGui.EnginesPage"
+             Title="Engine Manager">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="16" RowSpacing="10">
+        <Label Grid.Row="0" Text="Engines" FontSize="22" FontAttributes="Bold" />
+
+        <VerticalStackLayout Grid.Row="1" Spacing="6">
+            <Entry x:Name="NameEntry" Placeholder="Name (e.g. Lc0)" />
+            <HorizontalStackLayout Spacing="6">
+                <Entry x:Name="PathEntry" Placeholder="Engine executable path" HorizontalOptions="FillAndExpand" />
+                <Button Text="Browse…" Clicked="OnBrowsePath" />
+            </HorizontalStackLayout>
+            <Entry x:Name="ArgsEntry" Placeholder="Arguments (e.g. --weights=C:/nets/net.pb.gz)" />
+            <HorizontalStackLayout Spacing="6">
+                <Entry x:Name="DirEntry" Placeholder="Working directory (optional)" HorizontalOptions="FillAndExpand" />
+                <Button Text="Browse…" Clicked="OnBrowseDir" />
+            </HorizontalStackLayout>
+            <Entry x:Name="OptionsEntry" Placeholder="UCI options (Name=Value; Name2=Value2)" />
+            <HorizontalStackLayout Spacing="8">
+                <Button x:Name="SaveButton" Text="Save engine" Clicked="OnSave" />
+                <Button x:Name="TestButton" Text="Test compliance" Clicked="OnTest" />
+                <Button x:Name="DeleteButton" Text="Delete selected" Clicked="OnDelete" />
+            </HorizontalStackLayout>
+            <Label x:Name="StatusLabel" FontSize="12" />
+        </VerticalStackLayout>
+
+        <Label Grid.Row="2" Text="Saved engines" FontAttributes="Bold" />
+        <CollectionView Grid.Row="3" x:Name="EngineList" SelectionMode="Single" SelectionChanged="OnEngineSelected">
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <VerticalStackLayout Padding="6,4">
+                        <Label Text="{Binding Name}" FontAttributes="Bold" />
+                        <Label Text="{Binding Path}" FontSize="11" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Label Grid.Row="4" FontSize="11" Text="Engines are launched by fastchess --gui; options are saved per engine." />
+    </Grid>
+</ContentPage>
