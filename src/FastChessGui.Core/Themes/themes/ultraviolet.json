@@ -1,0 +1,20 @@
+{
+  "name": "Ultraviolet",
+  "dark": true,
+  "background": "#0a0a0a",
+  "panel": "#14141c",
+  "card": "#1c1c28",
+  "text": "#e8e4f5",
+  "muted": "#8a86a0",
+  "accent": "#9060d0",
+  "accentText": "#0c0c0c",
+  "secondary": "#4a4480",
+  "lightSquare": "#cfc8e0",
+  "darkSquare": "#3a3450",
+  "lastMove": "#9060d0",
+  "evalWhite": "#f2eef8",
+  "evalBlack": "#0e0e0e",
+  "border": "#3a3458",
+  "success": "#6ba86b",
+  "warning": "#d0a040"
+}

@@ -1,0 +1,200 @@
+using System.Diagnostics;
+using System.Text.Json;
+using FastChessGui.Uci;
+
+namespace FastChessGui.Tournaments;
+
+// Spawns ONE fastchess.exe per tournament and streams its `-events` feed.
+// Invoke with `-events file=- info=true interval=200` (file= is required).
+// Human-readable stdout is ignored. StandardError is drained on its own task:
+// a filled 4 KB pipe would otherwise deadlock the child on Windows.
+public sealed class FastChessRunner : IAsyncDisposable
+{
+    Process? process;
+    CancellationTokenSource? readerCts;
+    Task? readerTask;
+    Task? errorTask;
+
+    public bool Running => process is { HasExited: false };
+
+    public event EventHandler<FastChessEvent>? EventReceived;
+    public event EventHandler<string>? ErrorReceived;
+
+    public Task StartAsync(string fastchessPath, string args, CancellationToken ct = default)
+    {
+        if (Running)
+            throw new InvalidOperationException("A tournament is already running.");
+        var psi = new ProcessStartInfo(fastchessPath, args)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        process = Process.Start(psi) ?? throw new InvalidOperationException($"Could not start {fastchessPath}.");
+        readerCts = new CancellationTokenSource();
+        readerTask = Task.Run(() => ReadLoopAsync(process.StandardOutput, readerCts.Token), ct);
+        errorTask = Task.Run(() => DrainErrorAsync(process.StandardError, readerCts.Token), ct);
+        return Task.CompletedTask;
+    }
+
+    // Completes when the process exits on its own (tournament done).
+    public async Task WaitForExitAsync(CancellationToken ct = default)
+    {
+        if (process is null)
+            return;
+        await process.WaitForExitAsync(ct).ConfigureAwait(false);
+        if (readerTask is not null)
+            try { await readerTask.ConfigureAwait(false); } catch { }
+        if (errorTask is not null)
+            try { await errorTask.ConfigureAwait(false); } catch { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (process is null)
+            return;
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+        catch { }
+        try { readerCts?.Cancel(); } catch { }
+        if (readerTask is not null)
+            try { await readerTask.ConfigureAwait(false); } catch { }
+        if (errorTask is not null)
+            try { await errorTask.ConfigureAwait(false); } catch { }
+        readerCts?.Dispose();
+        process.Dispose();
+        process = null;
+    }
+
+    async Task ReadLoopAsync(StreamReader stdout, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            string? line;
+            try
+            {
+                line = await stdout.ReadLineAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            if (line is null)
+                return;
+            if (!line.StartsWith("{\"event\":", StringComparison.Ordinal))
+                continue; // human-readable output, not our feed
+            var ev = Parse(line);
+            if (ev is not null)
+                EventReceived?.Invoke(this, ev);
+        }
+    }
+
+    async Task DrainErrorAsync(StreamReader stderr, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            string? line;
+            try
+            {
+                line = await stderr.ReadLineAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            if (line is null)
+                return;
+            ErrorReceived?.Invoke(this, line);
+        }
+    }
+
+    public static FastChessEvent? Parse(string line)
+    {
+        JsonDocument doc;
+        try
+        {
+            doc = JsonDocument.Parse(line);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        using (doc)
+        {
+            if (!doc.RootElement.TryGetProperty("event", out var nameEl))
+                return null;
+            var name = nameEl.GetString() ?? string.Empty;
+            var root = doc.RootElement;
+            return name switch
+            {
+                "tournament_started" => new TournamentStarted(
+                    Int(root, "schema"), Str(root, "version"), Strings(root, "engines"),
+                    Int(root, "total_games"), Int(root, "concurrency"), Bool(root, "sprt")),
+                "game_started" => new GameStarted(
+                    Int(root, "game"), Int(root, "round"), Str(root, "white"), Str(root, "black"),
+                    Str(root, "start_fen"), Strings(root, "opening")),
+                "move" => new MoveMade(
+                    Int(root, "game"), Int(root, "ply"), Str(root, "side"), Str(root, "engine"),
+                    Str(root, "move"), Bool(root, "legal"), Str(root, "fen"),
+                    Score(root), Int(root, "depth"), Strings(root, "pv")),
+                "thinking" => Thinking(root),
+                "game_finished" => new GameFinished(
+                    Int(root, "game"), Str(root, "result"), Str(root, "termination"),
+                    Str(root, "reason"), Int(root, "plies")),
+                "game_aborted" => new GameAborted(Int(root, "game"), Str(root, "reason")),
+                "tournament_finished" => new TournamentFinished(Str(root, "reason"), Bool(root, "resumable")),
+                _ => new UnknownEvent(name, line),
+            };
+        }
+    }
+
+    static FastChessEvent? Thinking(JsonElement root)
+    {
+        var score = Score(root);
+        if (score is null)
+            return null; // fastchess only emits thinking with a score; guard anyway
+        return new ThinkingUpdate(
+            Int(root, "game"), Int(root, "ply"), Str(root, "side"), Str(root, "engine"),
+            score, Bound(root), Int(root, "depth"), Strings(root, "pv"));
+    }
+
+    static UciScore? Score(JsonElement root)
+    {
+        if (!root.TryGetProperty("score", out var el) || el.ValueKind != JsonValueKind.Object)
+            return null;
+        if (el.TryGetProperty("cp", out var cp) && cp.TryGetInt32(out var c))
+            return new UciScore(false, c, null);
+        if (el.TryGetProperty("mate", out var mate) && mate.TryGetInt32(out var m))
+            return new UciScore(true, m, null);
+        return null;
+    }
+
+    static string? Bound(JsonElement root)
+    {
+        if (!root.TryGetProperty("bound", out var el))
+            return null;
+        var b = el.GetString();
+        return b is "lower" or "upper" ? b : null;
+    }
+
+    static string Str(JsonElement root, string prop) =>
+        root.TryGetProperty(prop, out var el) ? el.ToString() : string.Empty;
+
+    static int Int(JsonElement root, string prop) =>
+        root.TryGetProperty(prop, out var el) && el.TryGetInt32(out var v) ? v : 0;
+
+    static bool Bool(JsonElement root, string prop) =>
+        root.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.True;
+
+    static IReadOnlyList<string> Strings(JsonElement root, string prop)
+    {
+        if (!root.TryGetProperty(prop, out var el) || el.ValueKind != JsonValueKind.Array)
+            return Array.Empty<string>();
+        return el.EnumerateArray().Select(e => e.ToString()).ToArray();
+    }
+}

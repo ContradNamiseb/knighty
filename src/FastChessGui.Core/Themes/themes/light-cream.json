@@ -1,0 +1,20 @@
+{
+  "name": "Light Cream",
+  "dark": false,
+  "background": "#f0e0d0",
+  "panel": "#faf2e6",
+  "card": "#fffaf0",
+  "text": "#302020",
+  "muted": "#8a7568",
+  "accent": "#8a4a2a",
+  "accentText": "#faf2e6",
+  "secondary": "#b09a80",
+  "lightSquare": "#f0e0d0",
+  "darkSquare": "#8a6248",
+  "lastMove": "#c08030",
+  "evalWhite": "#faf6ec",
+  "evalBlack": "#2a2018",
+  "border": "#c8b49a",
+  "success": "#4a8a4a",
+  "warning": "#b07020"
+}

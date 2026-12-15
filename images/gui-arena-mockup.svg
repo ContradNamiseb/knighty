@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Segoe UI, system-ui, sans-serif"><defs><symbol id="pc-bdt45" viewBox="0 0 45 45"><g style="opacity:1; fill:none; fill-rule:evenodd; fill-opacity:1; stroke:#000000; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;" transform="translate(0,0.6)">
+    <g style="fill:#000000; stroke:#000000; stroke-linecap:butt;">
+      <path d="M 9,36 C 12.39,35.03 19.11,36.43 22.5,34 C 25.89,36.43 32.61,35.03 36,36 C 36,36 37.65,36.54 39,38 C 38.32,38.97 37.35,38.99 36,38.5 C 32.61,37.53 25.89,38.96 22.5,37.5 C 19.11,38.96 12.39,37.53 9,38.5 C 7.65,38.99 6.68,38.97 6,38 C 7.35,36.54 9,36 9,36 z"/>
+      <path d="M 15,32 C 17.5,34.5 27.5,34.5 30,32 C 30.5,30.5 30,30 30,30 C 30,27.5 27.5,26 27.5,26 C 33,24.5 33.5,14.5 22.5,10.5 C 11.5,14.5 12,24.5 17.5,26 C 17.5,26 15,27.5 15,30 C 15,30 14.5,30.5 15,32 z"/>
+      <path d="M 25 8 A 2.5 2.5 0 1 1  20,8 A 2.5 2.5 0 1 1  25 8 z"/>
+    </g>
+    <path d="M 17.5,26 L 27.5,26 M 15,30 L 30,30 M 22.5,15.5 L 22.5,20.5 M 20,18 L 25,18" style="fill:none; stroke:#ffffff; stroke-linejoin:miter;"/>
+  </g></symbol><symbol id="pc-blt45" viewBox="0 0 45 45"><g style="opacity:1; fill:none; fill-rule:evenodd; fill-opacity:1; stroke:#000000; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;" transform="translate(0,0.6)">
+    <g style="fill:#ffffff; stroke:#000000; stroke-linecap:butt;">
+      <path d="M 9,36 C 12.39,35.03 19.11,36.43 22.5,34 C 25.89,36.43 32.61,35.03 36,36 C 36,36 37.65,36.54 39,38 C 38.32,38.97 37.35,38.99 36,38.5 C 32.61,37.53 25.89,38.96 22.5,37.5 C 19.11,38.96 12.39,37.53 9,38.5 C 7.65,38.99 6.68,38.97 6,38 C 7.35,36.54 9,36 9,36 z"/>
+      <path d="M 15,32 C 17.5,34.5 27.5,34.5 30,32 C 30.5,30.5 30,30 30,30 C 30,27.5 27.5,26 27.5,26 C 33,24.5 33.5,14.5 22.5,10.5 C 11.5,14.5 12,24.5 17.5,26 C 17.5,26 15,27.5 15,30 C 15,30 14.5,30.5 15,32 z"/>
+      <path d="M 25 8 A 2.5 2.5 0 1 1  20,8 A 2.5 2.5 0 1 1  25 8 z"/>
+    </g>
+    <path d="M 17.5,26 L 27.5,26 M 15,30 L 30,30 M 22.5,15.5 L 22.5,20.5 M 20,18 L 25,18" style="fill:none; stroke:#000000; stroke-linejoin:miter;"/>
+  </g></symbol><symbol id="pc-kdt45" viewBox="0 0 45 45"><g style="fill:none; fill-opacity:1; fill-rule:evenodd; stroke:#000000; stroke-width:1.5; stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;">
+    <path d="M 22.5,11.63 L 22.5,6" style="fill:none; stroke:#000000; stroke-linejoin:miter;" id="path6570"/>
+    <path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 25.5,14.5 24.5,12 22.5,12 C 20.5,12 19.5,14.5 19.5,14.5 C 18,17.5 22.5,25 22.5,25" style="fill:#000000;fill-opacity:1; stroke-linecap:butt; stroke-linejoin:miter;"/>
+    <path d="M 12.5,37 C 18,40.5 27,40.5 32.5,37 L 32.5,30 C 32.5,30 41.5,25.5 38.5,19.5 C 34.5,13 25,16 22.5,23.5 L 22.5,27 L 22.5,23.5 C 20,16 10.5,13 6.5,19.5 C 3.5,25.5 12.5,30 12.5,30 L 12.5,37" style="fill:#000000; stroke:#000000;"/>
+    <path d="M 20,8 L 25,8" style="fill:none; stroke:#000000; stroke-linejoin:miter;"/>
+    <path d="M 32,29.5 C 32,29.5 40.5,25.5 38.03,19.85 C 34.15,14 25,18 22.5,24.5 L 22.5,26.6 L 22.5,24.5 C 20,18 10.85,14 6.97,19.85 C 4.5,25.5 13,29.5 13,29.5" style="fill:none; stroke:#ffffff;"/>
+    <path d="M 12.5,30 C 18,27 27,27 32.5,30 M 12.5,33.5 C 18,30.5 27,30.5 32.5,33.5 M 12.5,37 C 18,34 27,34 32.5,37" style="fill:none; stroke:#ffffff;"/>
+  </g></symbol><symbol id="pc-klt45" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+    <path stroke-linejoin="miter" d="M22.5 11.63V6M20 8h5"/>
+    <path fill="#fff" stroke-linecap="butt" stroke-linejoin="miter" d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/>
+    <path fill="#fff" d="M12.5 37c5.5 3.5 14.5 3.5 20 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-2.5-7.5-12-10.5-16-4-3 6 6 10.5 6 10.5v7"/>
+    <path d="M12.5 30c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0m-20 3.5c5.5-3 14.5-3 20 0"/>
+  </g></symbol><symbol id="pc-ndt45" viewBox="0 0 45 45"><g style="opacity:1; fill:none; fill-opacity:1; fill-rule:evenodd; stroke:#000000; stroke-width:1.5; stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;" transform="translate(0,0.3)">
+    <path
+      d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"
+      style="fill:#000000; stroke:#000000;" />
+    <path
+      d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"
+      style="fill:#000000; stroke:#000000;" />
+    <path
+      d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z"
+      style="fill:#ffffff; stroke:#ffffff;" />
+    <path
+      d="M 15 15.5 A 0.5 1.5 0 1 1  14,15.5 A 0.5 1.5 0 1 1  15 15.5 z"
+      transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)"
+      style="fill:#ffffff; stroke:#ffffff;" />
+    <path
+      d="M 24.55,10.4 L 24.1,11.85 L 24.6,12 C 27.75,13 30.25,14.49 32.5,18.75 C 34.75,23.01 35.75,29.06 35.25,39 L 35.2,39.5 L 37.45,39.5 L 37.5,39 C 38,28.94 36.62,22.15 34.25,17.66 C 31.88,13.17 28.46,11.02 25.06,10.5 L 24.55,10.4 z "
+      style="fill:#ffffff; stroke:none;" />
+  </g></symbol><symbol id="pc-nlt45" viewBox="0 0 45 45"><g style="opacity:1; fill:none; fill-opacity:1; fill-rule:evenodd; stroke:#000000; stroke-width:1.5; stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;" transform="translate(0,0.3)">
+    <path
+      d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"
+      style="fill:#ffffff; stroke:#000000;" />
+    <path
+      d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"
+      style="fill:#ffffff; stroke:#000000;" />
+    <path
+      d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z"
+      style="fill:#000000; stroke:#000000;" />
+    <path
+      d="M 15 15.5 A 0.5 1.5 0 1 1  14,15.5 A 0.5 1.5 0 1 1  15 15.5 z"
+      transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)"
+      style="fill:#000000; stroke:#000000;" />
+  </g></symbol><symbol id="pc-pdt45" viewBox="0 0 45 45"><path d="m 22.5,9 c -2.21,0 -4,1.79 -4,4 0,0.89 0.29,1.71 0.78,2.38 C 17.33,16.5 16,18.59 16,21 c 0,2.03 0.94,3.84 2.41,5.03 C 15.41,27.09 11,31.58 11,39.5 H 34 C 34,31.58 29.59,27.09 26.59,26.03 28.06,24.84 29,23.03 29,21 29,18.59 27.67,16.5 25.72,15.38 26.21,14.71 26.5,13.89 26.5,13 c 0,-2.21 -1.79,-4 -4,-4 z" style="opacity:1; fill:#000000; fill-opacity:1; fill-rule:nonzero; stroke:#000000; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:miter; stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;"/></symbol><symbol id="pc-plt45" viewBox="0 0 45 45"><path d="m 22.5,9 c -2.21,0 -4,1.79 -4,4 0,0.89 0.29,1.71 0.78,2.38 C 17.33,16.5 16,18.59 16,21 c 0,2.03 0.94,3.84 2.41,5.03 C 15.41,27.09 11,31.58 11,39.5 H 34 C 34,31.58 29.59,27.09 26.59,26.03 28.06,24.84 29,23.03 29,21 29,18.59 27.67,16.5 25.72,15.38 26.21,14.71 26.5,13.89 26.5,13 c 0,-2.21 -1.79,-4 -4,-4 z" style="opacity:1; fill:#ffffff; fill-opacity:1; fill-rule:nonzero; stroke:#000000; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:miter; stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;"/></symbol><symbol id="pc-qdt45" viewBox="0 0 45 45"><g style="fill:#000000;stroke:#000000;stroke-width:1.5; stroke-linecap:round;stroke-linejoin:round">
+
+    <path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38.5,13.5 L 31,25 L 30.7,10.9 L 25.5,24.5 L 22.5,10 L 19.5,24.5 L 14.3,10.9 L 14,25 L 6.5,13.5 L 9,26 z"
+    style="stroke-linecap:butt;fill:#000000" />
+    <path d="m 9,26 c 0,2 1.5,2 2.5,4 1,1.5 1,1 0.5,3.5 -1.5,1 -1,2.5 -1,2.5 -1.5,1.5 0,2.5 0,2.5 6.5,1 16.5,1 23,0 0,0 1.5,-1 0,-2.5 0,0 0.5,-1.5 -1,-2.5 -0.5,-2.5 -0.5,-2 0.5,-3.5 1,-2 2.5,-2 2.5,-4 -8.5,-1.5 -18.5,-1.5 -27,0 z" />
+    <path d="M 11.5,30 C 15,29 30,29 33.5,30" />
+    <path d="m 12,33.5 c 6,-1 15,-1 21,0" />
+    <circle cx="6" cy="12" r="2" />
+    <circle cx="14" cy="9" r="2" />
+    <circle cx="22.5" cy="8" r="2" />
+    <circle cx="31" cy="9" r="2" />
+    <circle cx="39" cy="12" r="2" />
+    <path d="M 11,38.5 A 35,35 1 0 0 34,38.5"
+    style="fill:none; stroke:#000000;stroke-linecap:butt;" />
+    <g style="fill:none; stroke:#ffffff;">
+      <path d="M 11,29 A 35,35 1 0 1 34,29" />
+      <path d="M 12.5,31.5 L 32.5,31.5" />
+      <path d="M 11.5,34.5 A 35,35 1 0 0 33.5,34.5" />
+      <path d="M 10.5,37.5 A 35,35 1 0 0 34.5,37.5" />
+    </g>
+  </g></symbol><symbol id="pc-qlt45" viewBox="0 0 45 45"><g style="fill:#ffffff;stroke:#000000;stroke-width:1.5;stroke-linejoin:round">
+    <path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38.5,13.5 L 31,25 L 30.7,10.9 L 25.5,24.5 L 22.5,10 L 19.5,24.5 L 14.3,10.9 L 14,25 L 6.5,13.5 L 9,26 z"/>
+    <path d="M 9,26 C 9,28 10.5,28 11.5,30 C 12.5,31.5 12.5,31 12,33.5 C 10.5,34.5 11,36 11,36 C 9.5,37.5 11,38.5 11,38.5 C 17.5,39.5 27.5,39.5 34,38.5 C 34,38.5 35.5,37.5 34,36 C 34,36 34.5,34.5 33,33.5 C 32.5,31 32.5,31.5 33.5,30 C 34.5,28 36,28 36,26 C 27.5,24.5 17.5,24.5 9,26 z"/>
+    <path d="M 11.5,30 C 15,29 30,29 33.5,30" style="fill:none"/>
+    <path d="M 12,33.5 C 18,32.5 27,32.5 33,33.5" style="fill:none"/>
+    <circle cx="6" cy="12" r="2" />
+    <circle cx="14" cy="9" r="2" />
+    <circle cx="22.5" cy="8" r="2" />
+    <circle cx="31" cy="9" r="2" />
+    <circle cx="39" cy="12" r="2" />
+  </g></symbol><symbol id="pc-rdt45" viewBox="0 0 45 45"><g style="opacity:1; fill:#000000; fill-opacity:1; fill-rule:evenodd; stroke:#000000; stroke-width:1.5; stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;" transform="translate(0,0.3)">
+    <path
+      d="M 9,39 L 36,39 L 36,36 L 9,36 L 9,39 z "
+      style="stroke-linecap:butt;" />
+    <path
+      d="M 12.5,32 L 14,29.5 L 31,29.5 L 32.5,32 L 12.5,32 z "
+      style="stroke-linecap:butt;" />
+    <path
+      d="M 12,36 L 12,32 L 33,32 L 33,36 L 12,36 z "
+      style="stroke-linecap:butt;" />
+    <path
+      d="M 14,29.5 L 14,16.5 L 31,16.5 L 31,29.5 L 14,29.5 z "
+      style="stroke-linecap:butt;stroke-linejoin:miter;" />
+    <path
+      d="M 14,16.5 L 11,14 L 34,14 L 31,16.5 L 14,16.5 z "
+      style="stroke-linecap:butt;" />
+    <path
+      d="M 11,14 L 11,9 L 15,9 L 15,11 L 20,11 L 20,9 L 25,9 L 25,11 L 30,11 L 30,9 L 34,9 L 34,14 L 11,14 z "
+      style="stroke-linecap:butt;" />
+    <path
+      d="M 12,35.5 L 33,35.5 L 33,35.5"
+      style="fill:none; stroke:#ffffff; stroke-width:1; stroke-linejoin:miter;" />
+    <path
+      d="M 13,31.5 L 32,31.5"
+      style="fill:none; stroke:#ffffff; stroke-width:1; stroke-linejoin:miter;" />
+    <path
+      d="M 14,29.5 L 31,29.5"
+      style="fill:none; stroke:#ffffff; stroke-width:1; stroke-linejoin:miter;" />
+    <path
+      d="M 14,16.5 L 31,16.5"
+      style="fill:none; stroke:#ffffff; stroke-width:1; stroke-linejoin:miter;" />
+    <path
+      d="M 11,14 L 34,14"
+      style="fill:none; stroke:#ffffff; stroke-width:1; stroke-linejoin:miter;" />
+  </g></symbol><symbol id="pc-rlt45" viewBox="0 0 45 45"><g style="opacity:1; fill:#ffffff; fill-opacity:1; fill-rule:evenodd; stroke:#000000; stroke-width:1.5; stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4; stroke-dasharray:none; stroke-opacity:1;" transform="translate(0,0.3)">
+    <path
+      d="M 9,39 L 36,39 L 36,36 L 9,36 L 9,39 z "
+      style="stroke-linecap:butt;" />
+    <path
+      d="M 12,36 L 12,32 L 33,32 L 33,36 L 12,36 z "
+      style="stroke-linecap:butt;" />
+    <path
+      d="M 11,14 L 11,9 L 15,9 L 15,11 L 20,11 L 20,9 L 25,9 L 25,11 L 30,11 L 30,9 L 34,9 L 34,14"
+      style="stroke-linecap:butt;" />
+    <path
+      d="M 34,14 L 31,17 L 14,17 L 11,14" />
+    <path
+      d="M 31,17 L 31,29.5 L 14,29.5 L 14,17"
+      style="stroke-linecap:butt; stroke-linejoin:miter;" />
+    <path
+      d="M 31,29.5 L 32.5,32 L 12.5,32 L 14,29.5" />
+    <path
+      d="M 11,14 L 34,14"
+      style="fill:none; stroke:#000000; stroke-linejoin:miter;" />
+  </g></symbol></defs>
+<rect width="1280" height="800" fill="#060612"/>
+<rect width="1280" height="30" fill="#000000"/>
+<text x="14" y="20" font-size="14" fill="#a0f070" font-family="Georgia, serif">FastChess GUI — Lc0 vs Stockfish · Game 6/20</text>
+<rect y="30" width="1280" height="28" fill="#151528"/>
+<g font-size="13" fill="#dfe4f0"><text x="14" y="49">File</text><text x="60" y="49">Engines</text><text x="130" y="49">Tournament</text><text x="222" y="49">Openings</text><text x="302" y="49">View</text><text x="352" y="49">Help</text></g>
+<rect y="58" width="1280" height="46" fill="#0e0e1c" stroke="#2c2c48" stroke-width="1"/>
+<g font-size="13">
+<rect x="10" y="64" width="118" height="32" rx="16" fill="#a0f070"/><text x="69" y="85" fill="#060612" text-anchor="middle">New tournament</text>
+<rect x="136" y="64" width="70" height="32" rx="16" fill="#151528" stroke="#a0f070"/><text x="171" y="85" fill="#dfe4f0" text-anchor="middle">Stop</text>
+<rect x="214" y="64" width="88" height="32" rx="16" fill="#151528" stroke="#a0f070"/><text x="258" y="85" fill="#dfe4f0" text-anchor="middle">Flip board</text>
+<rect x="310" y="64" width="88" height="32" rx="16" fill="#151528" stroke="#a0f070"/><text x="354" y="85" fill="#dfe4f0" text-anchor="middle">Engines…</text>
+<rect x="406" y="64" width="88" height="32" rx="16" fill="#151528" stroke="#a0f070"/><text x="450" y="85" fill="#dfe4f0" text-anchor="middle">Save PGN</text></g>
+<text x="30" y="120" font-size="12" font-weight="bold" fill="#a0f070">+0.3</text>
+<rect x="24" y="130" width="26" height="544" fill="#171310" stroke="#a0f070"/>
+<rect x="24" y="384" width="26" height="290" fill="#faf6ea"/>
+<line x1="20" y1="384" x2="54" y2="384" stroke="#a0f070" stroke-width="3"/>
+<rect x="78" y="98" width="568" height="568" rx="10" fill="#000000"/>
+<rect x="90" y="110" width="544" height="544" fill="#dfe8cf"/>
+<g><rect x="90" y="518" width="68" height="68" fill="#2e4a2e"/><rect x="90" y="382" width="68" height="68" fill="#2e4a2e"/><rect x="90" y="246" width="68" height="68" fill="#2e4a2e"/><rect x="90" y="110" width="68" height="68" fill="#2e4a2e"/><rect x="158" y="586" width="68" height="68" fill="#2e4a2e"/><rect x="158" y="450" width="68" height="68" fill="#2e4a2e"/><rect x="158" y="314" width="68" height="68" fill="#2e4a2e"/><rect x="158" y="178" width="68" height="68" fill="#2e4a2e"/><rect x="226" y="518" width="68" height="68" fill="#2e4a2e"/><rect x="226" y="382" width="68" height="68" fill="#2e4a2e"/><rect x="226" y="246" width="68" height="68" fill="#2e4a2e"/><rect x="226" y="110" width="68" height="68" fill="#2e4a2e"/><rect x="294" y="586" width="68" height="68" fill="#2e4a2e"/><rect x="294" y="450" width="68" height="68" fill="#2e4a2e"/><rect x="294" y="314" width="68" height="68" fill="#2e4a2e"/><rect x="294" y="178" width="68" height="68" fill="#2e4a2e"/><rect x="362" y="518" width="68" height="68" fill="#2e4a2e"/><rect x="362" y="382" width="68" height="68" fill="#2e4a2e"/><rect x="362" y="246" width="68" height="68" fill="#2e4a2e"/><rect x="362" y="110" width="68" height="68" fill="#2e4a2e"/><rect x="430" y="586" width="68" height="68" fill="#2e4a2e"/><rect x="430" y="450" width="68" height="68" fill="#2e4a2e"/><rect x="430" y="314" width="68" height="68" fill="#2e4a2e"/><rect x="430" y="178" width="68" height="68" fill="#2e4a2e"/><rect x="498" y="518" width="68" height="68" fill="#2e4a2e"/><rect x="498" y="382" width="68" height="68" fill="#2e4a2e"/><rect x="498" y="246" width="68" height="68" fill="#2e4a2e"/><rect x="498" y="110" width="68" height="68" fill="#2e4a2e"/><rect x="566" y="586" width="68" height="68" fill="#2e4a2e"/><rect x="566" y="450" width="68" height="68" fill="#2e4a2e"/><rect x="566" y="314" width="68" height="68" fill="#2e4a2e"/><rect x="566" y="178" width="68" height="68" fill="#2e4a2e"/></g>
+<rect x="430" y="586" width="68" height="68" fill="#a0f070" opacity="0.5"/>
+<rect x="158" y="314" width="68" height="68" fill="#a0f070" opacity="0.5"/>
+<g><use href="#pc-rlt45" x="94" y="590" width="60" height="60"/><use href="#pc-plt45" x="94" y="522" width="60" height="60"/><use href="#pc-pdt45" x="94" y="182" width="60" height="60"/><use href="#pc-rdt45" x="94" y="114" width="60" height="60"/><use href="#pc-nlt45" x="162" y="590" width="60" height="60"/><use href="#pc-plt45" x="162" y="522" width="60" height="60"/><use href="#pc-blt45" x="162" y="318" width="60" height="60"/><use href="#pc-pdt45" x="162" y="182" width="60" height="60"/><use href="#pc-blt45" x="230" y="590" width="60" height="60"/><use href="#pc-plt45" x="230" y="522" width="60" height="60"/><use href="#pc-ndt45" x="230" y="250" width="60" height="60"/><use href="#pc-pdt45" x="230" y="182" width="60" height="60"/><use href="#pc-bdt45" x="230" y="114" width="60" height="60"/><use href="#pc-qlt45" x="298" y="590" width="60" height="60"/><use href="#pc-plt45" x="298" y="522" width="60" height="60"/><use href="#pc-pdt45" x="298" y="182" width="60" height="60"/><use href="#pc-qdt45" x="298" y="114" width="60" height="60"/><use href="#pc-klt45" x="366" y="590" width="60" height="60"/><use href="#pc-plt45" x="366" y="386" width="60" height="60"/><use href="#pc-pdt45" x="366" y="318" width="60" height="60"/><use href="#pc-kdt45" x="366" y="114" width="60" height="60"/><use href="#pc-plt45" x="434" y="522" width="60" height="60"/><use href="#pc-nlt45" x="434" y="454" width="60" height="60"/><use href="#pc-pdt45" x="434" y="182" width="60" height="60"/><use href="#pc-bdt45" x="434" y="114" width="60" height="60"/><use href="#pc-plt45" x="502" y="522" width="60" height="60"/><use href="#pc-pdt45" x="502" y="182" width="60" height="60"/><use href="#pc-ndt45" x="502" y="114" width="60" height="60"/><use href="#pc-rlt45" x="570" y="590" width="60" height="60"/><use href="#pc-plt45" x="570" y="522" width="60" height="60"/><use href="#pc-pdt45" x="570" y="182" width="60" height="60"/><use href="#pc-rdt45" x="570" y="114" width="60" height="60"/></g>
+<g><text x="124" y="688" font-size="12" fill="#7a86a0" text-anchor="middle">a</text><text x="192" y="688" font-size="12" fill="#7a86a0" text-anchor="middle">b</text><text x="260" y="688" font-size="12" fill="#7a86a0" text-anchor="middle">c</text><text x="328" y="688" font-size="12" fill="#7a86a0" text-anchor="middle">d</text><text x="396" y="688" font-size="12" fill="#7a86a0" text-anchor="middle">e</text><text x="464" y="688" font-size="12" fill="#7a86a0" text-anchor="middle">f</text><text x="532" y="688" font-size="12" fill="#7a86a0" text-anchor="middle">g</text><text x="600" y="688" font-size="12" fill="#7a86a0" text-anchor="middle">h</text><text x="66" y="150" font-size="12" fill="#7a86a0" text-anchor="middle">8</text><text x="66" y="218" font-size="12" fill="#7a86a0" text-anchor="middle">7</text><text x="66" y="286" font-size="12" fill="#7a86a0" text-anchor="middle">6</text><text x="66" y="354" font-size="12" fill="#7a86a0" text-anchor="middle">5</text><text x="66" y="422" font-size="12" fill="#7a86a0" text-anchor="middle">4</text><text x="66" y="490" font-size="12" fill="#7a86a0" text-anchor="middle">3</text><text x="66" y="558" font-size="12" fill="#7a86a0" text-anchor="middle">2</text><text x="66" y="626" font-size="12" fill="#7a86a0" text-anchor="middle">1</text></g>
+<rect x="680" y="110" width="570" height="544" rx="10" fill="#0e0e1c" stroke="#2c2c48"/>
+<g font-size="13">
+<rect x="680" y="110" width="120" height="34" fill="#a0f070"/><text x="740" y="132" fill="#060612" text-anchor="middle">Engines</text>
+<rect x="800" y="110" width="120" height="34" fill="#151528"/><text x="860" y="132" fill="#dfe4f0" text-anchor="middle">Notation</text>
+<rect x="920" y="110" width="130" height="34" fill="#151528"/><text x="985" y="132" fill="#dfe4f0" text-anchor="middle">Tournament</text></g>
+<g font-family="Consolas, monospace" font-size="13">
+<text x="700" y="170" font-weight="bold" fill="#a0f070">Lc0 0.32.0 · 2 threads</text>
+<text x="700" y="192" fill="#dfe4f0">depth 24 · score +0.31 · 12.4s · 1.2 Mn · 97 kn/s</text>
+<text x="700" y="214" fill="#7a86a0">pv 3...a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5</text>
+<line x1="700" y1="228" x2="1230" y2="228" stroke="#23233a"/>
+<text x="700" y="254" font-weight="bold" fill="#a0f070">Stockfish 17 · 4 threads</text>
+<text x="700" y="276" fill="#dfe4f0">depth 26 · score +0.28 · 9.8s · 38 Mn · 3.9 MN/s</text>
+<text x="700" y="298" fill="#7a86a0">pv 3...Nf6 4.d3 Bc5 5.c3 O-O 6.O-O d6</text></g>
+<line x1="680" y1="318" x2="1250" y2="318" stroke="#2c2c48"/>
+<text x="700" y="342" font-size="15" font-weight="bold" fill="#a0f070" font-family="Georgia, serif">Ruy Lopez · Black to move</text>
+<g font-family="Consolas, monospace" font-size="14" fill="#dfe4f0">
+<text x="700" y="368">1. e4 e5</text><text x="830" y="368">2. Nf3 Nc6</text><text x="970" y="368">3. Bb5</text></g>
+<line x1="680" y1="388" x2="1250" y2="388" stroke="#2c2c48"/>
+<g font-size="14">
+<rect x="700" y="404" width="260" height="52" rx="8" fill="#151528" stroke="#a0f070"/>
+<text x="716" y="426" fill="#dfe4f0">Lc0</text><text x="716" y="448" font-family="Consolas, monospace" font-weight="bold" fill="#eef1f8">0:04:52</text>
+<rect x="970" y="404" width="260" height="52" rx="8" fill="#151528" stroke="#a0f070"/>
+<text x="986" y="426" fill="#dfe4f0">Stockfish</text><text x="986" y="448" font-family="Consolas, monospace" font-weight="bold" fill="#eef1f8">0:04:47</text></g>
+<text x="700" y="492" font-size="13" fill="#dfe4f0">Tournament: <tspan font-weight="bold">Lc0 +2 −1 =2 vs Stockfish</tspan> (game 6/20)</text>
+<text x="700" y="514" font-size="13" fill="#dfe4f0">Book: TCEC openings · TC 40/120+1 · adjudication on</text>
+<rect x="700" y="530" width="530" height="40" rx="8" fill="#12240f" stroke="#5d8a5d"/>
+<text x="716" y="555" font-size="13" fill="#a0f070">Live feed: fastchess -events (move 5 · thinking Lc0 d24)</text>
+<rect y="770" width="1280" height="30" fill="#000000"/>
+<text x="14" y="790" font-size="12" fill="#e8dcc0">Ready · Lc0 thinking… · 97 kn/s · hash 1024 MB · tablebase: none</text>
+<text x="1266" y="790" font-size="12" fill="#e8dcc0" text-anchor="end">fastchess 1.8 · UCI</text>
+</svg>

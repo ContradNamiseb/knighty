@@ -1,0 +1,33 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:FastChessGui.Controls"
+             x:Class="FastChessGui.MainPage"
+             Title="FastChess GUI">
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto" Padding="8" RowSpacing="8">
+        <HorizontalStackLayout Grid.Row="0" Spacing="8">
+            <Button x:Name="NewButton" Text="New game" Clicked="OnNewClicked" />
+            <Button x:Name="FlipButton" Text="Flip board" Clicked="OnFlipClicked" />
+            <Picker x:Name="ThemePicker" Title="Theme" SelectedIndexChanged="OnThemePicked" />
+        </HorizontalStackLayout>
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,300" ColumnSpacing="8">
+            <controls:EvalBarView x:Name="EvalBar" WidthRequest="26" />
+            <controls:BoardView x:Name="Board" Grid.Column="1" />
+            <VerticalStackLayout Grid.Column="2" Spacing="6">
+                <Label x:Name="EvalLabel" FontSize="22" FontAttributes="Bold" />
+                <Label x:Name="EngineLabel" FontSize="12" />
+                <BoxView HeightRequest="1" />
+                <Label Text="Game" FontAttributes="Bold" />
+                <ScrollView HeightRequest="220">
+                    <Label x:Name="MovesLabel" FontFamily="Consolas" FontSize="13" />
+                </ScrollView>
+                <BoxView HeightRequest="1" />
+                <Label x:Name="ScoreLabel" FontSize="13" />
+                <Label x:Name="StatusLabel" FontSize="12" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <Label Grid.Row="2" x:Name="FooterLabel" FontSize="11" />
+    </Grid>
+</ContentPage>

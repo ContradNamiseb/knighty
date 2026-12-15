@@ -1,0 +1,20 @@
+{
+  "name": "Copper Steel",
+  "dark": true,
+  "background": "#0a1420",
+  "panel": "#101c2a",
+  "card": "#162636",
+  "text": "#e0e4ea",
+  "muted": "#7a8a9a",
+  "accent": "#c08050",
+  "accentText": "#101418",
+  "secondary": "#407090",
+  "lightSquare": "#d8cfc0",
+  "darkSquare": "#4a5a6a",
+  "lastMove": "#c08050",
+  "evalWhite": "#f0f2f4",
+  "evalBlack": "#0c1014",
+  "border": "#2c3e50",
+  "success": "#6ba86b",
+  "warning": "#d08030"
+}

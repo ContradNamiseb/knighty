@@ -1,0 +1,20 @@
+{
+  "name": "Gold Charcoal",
+  "dark": true,
+  "background": "#202020",
+  "panel": "#2b2b2b",
+  "card": "#333333",
+  "text": "#ece0c8",
+  "muted": "#a89880",
+  "accent": "#e0c090",
+  "accentText": "#1a1a1a",
+  "secondary": "#6b5f4c",
+  "lightSquare": "#d0c0a0",
+  "darkSquare": "#5a4a30",
+  "lastMove": "#e0c090",
+  "evalWhite": "#f5efe2",
+  "evalBlack": "#141414",
+  "border": "#6b5f4c",
+  "success": "#8aa86b",
+  "warning": "#d09040"
+}

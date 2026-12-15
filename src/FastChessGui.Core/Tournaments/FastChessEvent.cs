@@ -1,0 +1,60 @@
+using FastChessGui.Uci;
+
+namespace FastChessGui.Tournaments;
+
+// Mirror of fastchess `-events` SCHEMA 1 (app/src/core/events/events.hpp,
+// app/src/matchmaking/game_events.hpp). Scores in this stream are ALWAYS
+// White POV (scoreJson flips by mover). Unknown future events arrive as
+// UnknownEvent rather than throwing.
+public abstract record FastChessEvent;
+
+public sealed record TournamentStarted(
+    int Schema,
+    string Version,
+    IReadOnlyList<string> Engines,
+    int TotalGames,
+    int Concurrency,
+    bool Sprt) : FastChessEvent;
+
+public sealed record GameStarted(
+    int Game,
+    int Round,
+    string White,
+    string Black,
+    string StartFen,
+    IReadOnlyList<string> Opening) : FastChessEvent;
+
+public sealed record MoveMade(
+    int Game,
+    int Ply,
+    string Side,
+    string Engine,
+    string Move,
+    bool Legal,
+    string Fen,
+    UciScore? Score,
+    int Depth,
+    IReadOnlyList<string> Pv) : FastChessEvent;
+
+public sealed record ThinkingUpdate(
+    int Game,
+    int Ply,
+    string Side,
+    string Engine,
+    UciScore Score,
+    string? Bound,
+    int Depth,
+    IReadOnlyList<string> Pv) : FastChessEvent;
+
+public sealed record GameFinished(
+    int Game,
+    string Result,
+    string Termination,
+    string Reason,
+    int Plies) : FastChessEvent;
+
+public sealed record GameAborted(int Game, string Reason) : FastChessEvent;
+
+public sealed record TournamentFinished(string Reason, bool Resumable) : FastChessEvent;
+
+public sealed record UnknownEvent(string Name, string Raw) : FastChessEvent;

@@ -1,0 +1,20 @@
+{
+  "name": "Neon Lime",
+  "dark": true,
+  "background": "#060612",
+  "panel": "#0e0e1c",
+  "card": "#151528",
+  "text": "#dfe4f0",
+  "muted": "#7a86a0",
+  "accent": "#a0f070",
+  "accentText": "#060612",
+  "secondary": "#3a4a6a",
+  "lightSquare": "#dfe8cf",
+  "darkSquare": "#2e4a2e",
+  "lastMove": "#a0f070",
+  "evalWhite": "#f4f6ec",
+  "evalBlack": "#0b0b10",
+  "border": "#2c2c48",
+  "success": "#7dd87d",
+  "warning": "#e0a020"
+}
