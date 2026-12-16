@@ -16,9 +16,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     readonly GameState scratch = new();
     readonly Dictionary<int, GameState> games = new();
     readonly Dictionary<int, string> analysisLines = new();
+    readonly Dictionary<int, BoardArrow> arrows = new();
     int activeGameId = -1;
     string? selected;
     bool flipped;
+    bool showPvArrows = true;
     ChessBoardState? boardState;
     int viewingPly = -1;
 
@@ -52,7 +54,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         boardState = s;
         viewingPly = s.History.Count;
         selected = null;
-        scratch.LoadFen(s.Fen);
+        arrows.Clear();
+        LoadScratchAt(s, viewingPly);
         RefreshMovesText();
         OnPropertyChanged(nameof(BoardState));
         OnPropertyChanged(nameof(LegalMoves));
@@ -65,6 +68,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(StartFen));
+        OnPropertyChanged(nameof(Arrows));
         if (s.GameOver)
         {
             StatusText = $"Game over: {s.Result} ({s.Termination})";
@@ -78,8 +82,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             return;
         ply = Math.Clamp(ply, 0, boardState.History.Count);
         viewingPly = ply;
-        var fen = ply == 0 ? boardState.StartFen : boardState.History[ply - 1].Fen;
-        scratch.LoadFen(fen);
+        LoadScratchAt(boardState, ply);
         selected = null;
         StatusText = ply == boardState.History.Count
             ? "Live position."
@@ -88,6 +91,28 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(ViewingPly));
         OnPropertyChanged(nameof(IsViewingHistory));
+    }
+
+    // Replay from start_fen through the first `ply` history moves so the
+    // scratch board carries exact capture tracking (material bars) instead of
+    // reloading a bare FEN that forgets what was captured. Falls back to the
+    // daemon FEN if a history move cannot be replayed.
+    void LoadScratchAt(ChessBoardState s, int ply)
+    {
+        try
+        {
+            scratch.LoadFen(s.StartFen);
+            var count = Math.Min(ply, s.History.Count);
+            for (var i = 0; i < count; i++)
+                scratch.ApplyUciMove(s.History[i].Uci);
+        }
+        catch
+        {
+            var fen = ply <= 0 ? s.StartFen
+                : ply <= s.History.Count ? s.History[ply - 1].Fen
+                : s.Fen;
+            scratch.LoadFen(fen);
+        }
     }
 
     public void SelectSquare(string? square)
@@ -101,8 +126,26 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public void ResetAnalysis()
     {
         analysisLines.Clear();
+        arrows.Clear();
         AnalysisText = string.Empty;
+        OnPropertyChanged(nameof(Arrows));
     }
+
+    public bool ShowPvArrows
+    {
+        get => showPvArrows;
+        set
+        {
+            if (showPvArrows == value) return;
+            showPvArrows = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(Arrows));
+        }
+    }
+
+    // Ranked PV arrows, primary (MultiPV 1) first; empty when toggle is off.
+    public IReadOnlyList<BoardArrow> Arrows =>
+        showPvArrows ? arrows.Values.OrderBy(a => a.Rank).ToArray() : Array.Empty<BoardArrow>();
 
     // Analysis dock updates (one line per MultiPV index).
     public void UpdateAnalysis(EngineInfo info)
@@ -110,6 +153,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         var pv = info.PvSan.Count > 0 ? string.Join(' ', info.PvSan) : string.Join(' ', info.Pv);
         analysisLines[info.MultiPv] = $"{info.MultiPv}. {info.ScoreText}  d{info.Depth}  {pv}";
         AnalysisText = string.Join('\n', analysisLines.OrderBy(kv => kv.Key).Select(kv => kv.Value));
+        var arrow = BoardArrows.FromPv(info.MultiPv, info.Pv);
+        if (arrow is null) arrows.Remove(info.MultiPv);
+        else arrows[info.MultiPv] = arrow;
+        OnPropertyChanged(nameof(Arrows));
         // Only MultiPV line 1 drives the eval bar/engine header, otherwise
         // the bar flickers between every line as updates arrive.
         if (info.MultiPv == 1)

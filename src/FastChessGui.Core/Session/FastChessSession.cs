@@ -115,7 +115,7 @@ public sealed class FastChessSession : IAsyncDisposable
             foreach (var el in arr.EnumerateArray())
             {
                 var vars = el.TryGetProperty("vars", out var v) && v.ValueKind == JsonValueKind.Array
-                    ? v.EnumerateArray().Select(x => x.ToString()).ToArray() : Array.Empty<string>();
+                    ? v.EnumerateArray().Select(x => x.ToString()).ToList() : new List<string>();
                 opts.Add(new EngineOptionInfo(
                     Str(el, "name"), Str(el, "type"), Str(el, "value"),
                     el.TryGetProperty("min", out var mn) ? mn.ToString() : null,

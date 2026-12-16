@@ -8,9 +8,9 @@ using SkiaSharp.Views.Maui.Controls;
 
 namespace FastChessGui.Controls;
 
-// 2D board: themed squares, coordinates, last-move + selection highlight,
-// Cburnett-style glyphs (Unicode until the SVG art is wired to SkiaSharp).
-// Orientation is fixed unless the VM is flipped; moves never flip it.
+// Arena-style 2D board: themed frame with outer gutter coordinates, Cburnett
+// piece art, legal-move dots/rings, last-move + check highlights, PV arrows,
+// click-to-move and live drag preview. Orientation only changes via VM.Flip().
 public class BoardView : SKCanvasView
 {
     public static readonly BindableProperty ViewModelProperty =
@@ -22,16 +22,40 @@ public class BoardView : SKCanvasView
         set => SetValue(ViewModelProperty, value);
     }
 
+    public event Action<string>? SquareTapped;
+    public event Action<string, string>? MoveDropped;
+
+    readonly PieceArt art = new();
+    string? pressSquare;
+    SKPoint pressPoint;
+    bool dragging;
+    SKPoint dragPoint;
+    string? dragSquare;
+
     public BoardView()
     {
         EnableTouchEvents = true;
     }
 
-    readonly PieceArt art = new();
-    string? pressSquare;
+    struct Geo
+    {
+        public float Ox, Oy, Board, Sq, Gutter;
 
-    public event Action<string>? SquareTapped;
-    public event Action<string, string>? MoveDropped;
+        public static Geo From(float width, float height)
+        {
+            var total = Math.Min(width, height);
+            var gutter = total * 0.048f;
+            var board = total - gutter * 2;
+            return new Geo
+            {
+                Gutter = gutter,
+                Board = board,
+                Sq = board / 8f,
+                Ox = (width - total) / 2f + gutter,
+                Oy = (height - total) / 2f + gutter,
+            };
+        }
+    }
 
     protected override void OnPropertyChanged(string? propertyName = null)
     {
@@ -42,7 +66,8 @@ public class BoardView : SKCanvasView
                 if (e.PropertyName is nameof(MainViewModel.State) or nameof(MainViewModel.Theme)
                     or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Selected)
                     or nameof(MainViewModel.LegalMoves) or nameof(MainViewModel.InCheck)
-                    or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.BoardState))
+                    or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.BoardState)
+                    or nameof(MainViewModel.Arrows))
                     InvalidateSurface();
             };
     }
@@ -52,47 +77,77 @@ public class BoardView : SKCanvasView
         base.OnTouch(e);
         if (ViewModel is null)
             return;
-        if (e.ActionType == SKTouchAction.Pressed)
+        switch (e.ActionType)
         {
-            e.Handled = true;
-            pressSquare = PointToSquare(e.Location);
-            return;
-        }
-        if (e.ActionType == SKTouchAction.Cancelled)
-        {
-            e.Handled = true;
-            pressSquare = null;
-            return;
-        }
-        if (e.ActionType is SKTouchAction.Released)
-        {
-            e.Handled = true;
-            var from = pressSquare;
-            pressSquare = null;
-            if (from is null)
-                return;
-            var to = PointToSquare(e.Location);
-            if (to is not null && to != from)
-                MoveDropped?.Invoke(from, to);
-            else if (to == from)
-                SquareTapped?.Invoke(from);
+            case SKTouchAction.Pressed:
+                e.Handled = true;
+                pressSquare = PointToSquare(e.Location);
+                pressPoint = e.Location;
+                dragging = false;
+                dragSquare = null;
+                break;
+            case SKTouchAction.Moved:
+                if (pressSquare is null) return;
+                e.Handled = true;
+                var dx = e.Location.X - pressPoint.X;
+                var dy = e.Location.Y - pressPoint.Y;
+                if (!dragging && (dx * dx + dy * dy) > 36f)
+                {
+                    dragging = true;
+                    dragSquare = pressSquare;
+                }
+                if (dragging)
+                {
+                    dragPoint = e.Location;
+                    InvalidateSurface();
+                }
+                break;
+            case SKTouchAction.Released:
+                e.Handled = true;
+                var from = pressSquare;
+                var wasDragging = dragging;
+                pressSquare = null;
+                dragging = false;
+                dragSquare = null;
+                if (from is null) { InvalidateSurface(); return; }
+                var to = PointToSquare(e.Location);
+                if (wasDragging && to is not null && to != from)
+                    MoveDropped?.Invoke(from, to);
+                else if (!wasDragging && to is not null)
+                    SquareTapped?.Invoke(to);
+                InvalidateSurface();
+                break;
+            case SKTouchAction.Cancelled:
+                e.Handled = true;
+                pressSquare = null;
+                dragging = false;
+                dragSquare = null;
+                InvalidateSurface();
+                break;
         }
     }
 
     string? PointToSquare(SKPoint p)
     {
-        var size = Math.Min(CanvasSize.Width, CanvasSize.Height);
-        var ox = (CanvasSize.Width - size) / 2;
-        var oy = (CanvasSize.Height - size) / 2;
-        var sq = size / 8;
-        var x = (int)((p.X - ox) / sq);
-        var y = (int)((p.Y - oy) / sq);
+        var g = Geo.From((float)CanvasSize.Width, (float)CanvasSize.Height);
+        var x = (int)Math.Floor((p.X - g.Ox) / g.Sq);
+        var y = (int)Math.Floor((p.Y - g.Oy) / g.Sq);
         if (x is < 0 or > 7 || y is < 0 or > 7)
             return null;
         var flipped = ViewModel?.Flipped ?? false;
         var file = flipped ? 7 - x : x;
         var rank = flipped ? y : 7 - y;
         return GameState.SquareName(GameState.Square(file, rank));
+    }
+
+    static SKPoint SquareCenter(string square, Geo g, bool flipped)
+    {
+        var idx = GameState.Square(square);
+        var file = idx % 8;
+        var rank = idx / 8;
+        var df = flipped ? 7 - file : file;
+        var dr = flipped ? rank : 7 - rank;
+        return new SKPoint(g.Ox + df * g.Sq + g.Sq / 2f, g.Oy + dr * g.Sq + g.Sq / 2f);
     }
 
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
@@ -103,18 +158,23 @@ public class BoardView : SKCanvasView
         var theme = vm?.Theme;
         canvas.Clear(theme is null ? SKColors.Black : SKColor.Parse(theme.Background));
 
-        var size = Math.Min(e.Info.Width, e.Info.Height);
-        var ox = (e.Info.Width - size) / 2;
-        var oy = (e.Info.Height - size) / 2;
-        var sq = size / 8f;
+        var g = Geo.From(e.Info.Width, e.Info.Height);
         var flipped = vm?.Flipped ?? false;
         var light = theme is null ? SKColors.Beige : SKColor.Parse(theme.LightSquare);
         var dark = theme is null ? SKColors.SaddleBrown : SKColor.Parse(theme.DarkSquare);
         var lastMove = theme is null ? SKColors.Yellow : SKColor.Parse(theme.LastMove);
         var muted = theme is null ? SKColors.Gray : SKColor.Parse(theme.Muted);
+        var border = theme is null ? SKColors.DimGray : SKColor.Parse(theme.Border);
+        var accent = theme is null ? SKColors.Gold : SKColor.Parse(theme.Accent);
 
-        var lastFrom = -1;
-        var lastTo = -1;
+        // Rounded dark frame behind board + gutter.
+        using (var frame = new SKPaint { Color = border, Style = SKPaintStyle.Fill, IsAntialias = true })
+        {
+            var outer = SKRect.Inflate(new SKRect(g.Ox, g.Oy, g.Ox + g.Board, g.Oy + g.Board),
+                g.Gutter * 0.85f, g.Gutter * 0.85f);
+            canvas.DrawRoundRect(outer, g.Sq * 0.12f, g.Sq * 0.12f, frame);
+        }
+
         string? lastUci = null;
         if (vm?.BoardState is not null)
         {
@@ -126,15 +186,9 @@ public class BoardView : SKCanvasView
         {
             lastUci = vm.State.Moves[^1];
         }
-        if (lastUci is { Length: >= 4 })
-        {
-            lastFrom = GameState.Square(lastUci[..2]);
-            lastTo = GameState.Square(lastUci.Substring(2, 2));
-        }
-        var selected = -1;
-        if (vm?.Selected is not null)
-            selected = GameState.Square(vm.Selected);
-
+        var lastFrom = lastUci is { Length: >= 4 } ? GameState.Square(lastUci[..2]) : -1;
+        var lastTo = lastUci is { Length: >= 4 } ? GameState.Square(lastUci.Substring(2, 2)) : -1;
+        var selected = vm?.Selected is not null ? GameState.Square(vm.Selected) : -1;
         var kingInCheck = -1;
         if (vm is not null && vm.InCheck && !vm.IsViewingHistory)
         {
@@ -149,7 +203,7 @@ public class BoardView : SKCanvasView
             }
         }
 
-        using var fill = new SKPaint { Style = SKPaintStyle.Fill };
+        using var fill = new SKPaint { Style = SKPaintStyle.Fill, IsAntialias = false };
         for (var file = 0; file < 8; file++)
         {
             for (var rank = 0; rank < 8; rank++)
@@ -157,119 +211,186 @@ public class BoardView : SKCanvasView
                 var df = flipped ? 7 - file : file;
                 var dr = flipped ? rank : 7 - rank;
                 var idx = GameState.Square(file, rank);
+                var rect = new SKRect(g.Ox + df * g.Sq, g.Oy + dr * g.Sq,
+                    g.Ox + (df + 1) * g.Sq, g.Oy + (dr + 1) * g.Sq);
                 fill.Color = (file + rank) % 2 == 0 ? dark : light;
-                canvas.DrawRect(ox + df * sq, oy + dr * sq, sq, sq, fill);
+                canvas.DrawRect(rect, fill);
                 if (idx == lastFrom || idx == lastTo)
                 {
                     fill.Color = lastMove.WithAlpha(110);
-                    canvas.DrawRect(ox + df * sq, oy + dr * sq, sq, sq, fill);
+                    canvas.DrawRect(rect, fill);
                 }
                 if (idx == selected)
                 {
                     fill.Color = lastMove.WithAlpha(190);
-                    canvas.DrawRect(ox + df * sq, oy + dr * sq, sq, sq, fill);
+                    canvas.DrawRect(rect, fill);
                 }
                 if (idx == kingInCheck)
                 {
-                    fill.Color = SKColor.Parse("#e05555").WithAlpha(140);
-                    canvas.DrawRect(ox + df * sq, oy + dr * sq, sq, sq, fill);
+                    fill.Color = SKColor.Parse("#e05555").WithAlpha(145);
+                    canvas.DrawRect(rect, fill);
                 }
             }
         }
 
-        // Rank/file coordinates in the outer corners.
-        using var coord = new SKPaint
+        // Outer gutter coordinates (flip with board, never overlap pieces).
+        using var coord = new SKPaint { Color = muted, IsAntialias = true };
+        using var coordFont = new SKFont(SKTypeface.Default, g.Sq * 0.22f);
+        for (var dc = 0; dc < 8; dc++)
         {
-            Color = muted,
-            TextSize = sq * 0.20f,
-            TextAlign = SKTextAlign.Center,
-            IsAntialias = true,
-        };
-        for (var f = 0; f < 8; f++)
-        {
-            var df = flipped ? 7 - f : f;
-            var letter = ((char)('a' + f)).ToString();
-            canvas.DrawText(letter, ox + df * sq + sq - sq * 0.14f, oy + size - sq * 0.08f, coord);
+            var file = flipped ? 7 - dc : dc;
+            var letter = ((char)('a' + file)).ToString();
+            canvas.DrawText(letter,
+                g.Ox + dc * g.Sq + g.Sq * 0.80f,
+                g.Oy + g.Board + g.Gutter * 0.72f, SKTextAlign.Center, coordFont, coord);
         }
-        for (var r = 0; r < 8; r++)
+        for (var dr = 0; dr < 8; dr++)
         {
-            var dr = flipped ? r : 7 - r;
-            canvas.DrawText((r + 1).ToString(), ox + sq * 0.10f, oy + dr * sq + sq * 0.24f, coord);
+            var label = flipped ? (dr + 1).ToString() : (8 - dr).ToString();
+            canvas.DrawText(label,
+                g.Ox - g.Gutter * 0.55f,
+                g.Oy + dr * g.Sq + g.Sq * 0.32f, SKTextAlign.Center, coordFont, coord);
         }
 
+        // Pieces (skip the origin square while a drag is in flight).
         if (vm is not null)
         {
+            var dragOrigin = dragging ? dragSquare : null;
             for (var i = 0; i < 64; i++)
             {
-                var piece = PieceAt(vm, i);
-                if (piece is null)
-                    continue;
+                var piece = vm.State[i % 8, i / 8];
+                if (piece is null) continue;
+                var sqName = GameState.SquareName(i);
+                if (sqName == dragOrigin) continue;
                 var file = i % 8;
                 var rank = i / 8;
                 var df = flipped ? 7 - file : file;
                 var dr = flipped ? rank : 7 - rank;
-                var pad = sq * 0.05f;
-                try
-                {
-                    var img = art.Get(piece, Math.Max(16, (int)sq));
-                    canvas.DrawImage(img, new SKRect(
-                        ox + df * sq + pad, oy + dr * sq + pad,
-                        ox + df * sq + sq - pad, oy + dr * sq + sq - pad));
-                }
-                catch
-                {
-                    DrawGlyph(canvas, piece, ox + df * sq + sq / 2, oy + dr * sq + sq / 2, sq);
-                }
+                var pad = g.Sq * 0.05f;
+                DrawPiece(canvas, art, piece,
+                    new SKRect(g.Ox + df * g.Sq + pad, g.Oy + dr * g.Sq + pad,
+                        g.Ox + (df + 1) * g.Sq - pad, g.Oy + (dr + 1) * g.Sq - pad), g.Sq);
             }
         }
 
-        // Legal-move indicators: dots on empty targets, rings on captures.
+        // Legal-move indicators: dots on empty targets, capture rings.
         if (vm is not null && vm.Selected is not null && !vm.IsViewingHistory)
         {
             using var dot = new SKPaint { Style = SKPaintStyle.Fill, IsAntialias = true, Color = lastMove.WithAlpha(180) };
-            using var ring = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = sq * 0.06f, IsAntialias = true, Color = lastMove.WithAlpha(190) };
+            using var ring = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = g.Sq * 0.06f, IsAntialias = true, Color = lastMove.WithAlpha(190) };
             foreach (var move in vm.LegalMoves)
             {
-                if (move.Length < 4 || !move.StartsWith(vm.Selected, StringComparison.Ordinal))
-                    continue;
+                if (move.Length < 4 || !move.StartsWith(vm.Selected, StringComparison.Ordinal)) continue;
                 var to = GameState.Square(move.Substring(2, 2));
                 var file = to % 8;
                 var rank = to / 8;
-                var df = flipped ? 7 - file : file;
-                var dr = flipped ? rank : 7 - rank;
-                var cx = ox + df * sq + sq / 2;
-                var cy = oy + dr * sq + sq / 2;
+                var center = SquareCenter(GameState.SquareName(to), g, flipped);
                 if (vm.State[file, rank] is null)
-                    canvas.DrawCircle(cx, cy, sq * 0.14f, dot);
+                    canvas.DrawCircle(center, g.Sq * 0.14f, dot);
                 else
-                    canvas.DrawCircle(cx, cy, sq * 0.40f, ring);
+                    canvas.DrawCircle(center, g.Sq * 0.40f, ring);
             }
         }
+
+        // Drag hover: highlight hovered legal target; draw lifted piece + shadow.
+        if (dragging && dragSquare is not null && vm is not null)
+        {
+            var hover = PointToSquare(dragPoint);
+            if (hover is not null && hover != dragSquare &&
+                vm.LegalMoves.Any(m => m.Length >= 4 && m.StartsWith(dragSquare, StringComparison.Ordinal) &&
+                                       m.Substring(2, 2) == hover))
+            {
+                var center = SquareCenter(hover, g, flipped);
+                using var hoverFill = new SKPaint { Color = accent.WithAlpha(90), Style = SKPaintStyle.Fill };
+                canvas.DrawCircle(center, g.Sq * 0.46f, hoverFill);
+                using var hoverRing = new SKPaint { Color = accent.WithAlpha(220), Style = SKPaintStyle.Stroke, StrokeWidth = g.Sq * 0.07f, IsAntialias = true };
+                canvas.DrawCircle(center, g.Sq * 0.43f, hoverRing);
+            }
+            var dragIdx = GameState.Square(dragSquare);
+            var piece = vm.State[dragIdx % 8, dragIdx / 8];
+            if (piece is not null)
+            {
+                var size = g.Sq * 1.12f;
+                using var shadow = new SKPaint { Color = SKColors.Black.WithAlpha(90), Style = SKPaintStyle.Fill, IsAntialias = true };
+                canvas.DrawCircle(dragPoint.X + size * 0.06f, dragPoint.Y + size * 0.12f, size * 0.46f, shadow);
+                DrawPiece(canvas, art, piece,
+                    new SKRect(dragPoint.X - size / 2, dragPoint.Y - size / 2,
+                        dragPoint.X + size / 2, dragPoint.Y + size / 2), g.Sq);
+            }
+        }
+
+        // PV / best-move arrows (primary accent, secondary muted). Hidden while
+        // scrubbing history since the line belongs to the live position.
+        if (vm is not null && vm.Arrows.Count > 0 && !vm.IsViewingHistory)
+        {
+            foreach (var arrow in vm.Arrows)
+            {
+                var color = arrow.IsPrimary ? accent.WithAlpha(190) : SKColor.Parse(theme?.Secondary ?? "#6366f1").WithAlpha(120);
+                DrawArrow(canvas, g, flipped, arrow, color, arrow.IsPrimary ? 1.0f : 0.72f);
+            }
+        }
+    }
+
+    static void DrawPiece(SKCanvas canvas, PieceArt art, Piece piece, SKRect dest, float sq)
+    {
+        try
+        {
+            var px = Math.Max(16, (int)Math.Max(dest.Width, dest.Height));
+            var img = art.Get(piece, px);
+            canvas.DrawImage(img, dest);
+        }
+        catch
+        {
+            DrawGlyph(canvas, piece, dest.MidX, dest.MidY, sq);
+        }
+    }
+
+    static void DrawArrow(SKCanvas canvas, Geo g, bool flipped, BoardArrow arrow, SKColor color, float scale)
+    {
+        var from = SquareCenter(arrow.From, g, flipped);
+        var to = SquareCenter(arrow.To, g, flipped);
+        var dx = to.X - from.X;
+        var dy = to.Y - from.Y;
+        var len = MathF.Sqrt(dx * dx + dy * dy);
+        if (len < 1f) return;
+        var ux = dx / len;
+        var uy = dy / len;
+        var start = new SKPoint(from.X + ux * g.Sq * 0.20f, from.Y + uy * g.Sq * 0.20f);
+        var tip = new SKPoint(to.X - ux * g.Sq * 0.14f, to.Y - uy * g.Sq * 0.14f);
+        var headLen = g.Sq * 0.36f * scale;
+        var headW = g.Sq * 0.36f * scale;
+        var basePt = new SKPoint(tip.X - ux * headLen, tip.Y - uy * headLen);
+        var px = -uy;
+        var py = ux;
+        var shaftW = g.Sq * 0.095f * scale;
+        var half = shaftW / 2f;
+        using var path = new SKPath();
+        path.MoveTo(start.X + px * half, start.Y + py * half);
+        path.LineTo(basePt.X + px * half, basePt.Y + py * half);
+        path.LineTo(basePt.X + px * headW / 2f, basePt.Y + py * headW / 2f);
+        path.LineTo(tip.X, tip.Y);
+        path.LineTo(basePt.X - px * headW / 2f, basePt.Y - py * headW / 2f);
+        path.LineTo(basePt.X - px * half, basePt.Y - py * half);
+        path.LineTo(start.X - px * half, start.Y - py * half);
+        path.Close();
+        using var paint = new SKPaint { Color = color, Style = SKPaintStyle.Fill, IsAntialias = true };
+        canvas.DrawPath(path, paint);
     }
 
     static void DrawGlyph(SKCanvas canvas, Piece piece, float cx, float cy, float sq)
     {
         var face = SKTypeface.FromFamilyName("Segoe UI Symbol") ?? SKTypeface.Default;
-        using var glyph = new SKPaint
-        {
-            Typeface = face,
-            TextSize = sq * 0.74f,
-            TextAlign = SKTextAlign.Center,
-            IsAntialias = true,
-        };
+        using var font = new SKFont(face, sq * 0.74f);
+        using var glyph = new SKPaint { IsAntialias = true };
         using var edge = new SKPaint
         {
-            Typeface = face,
-            TextSize = sq * 0.74f,
-            TextAlign = SKTextAlign.Center,
             IsAntialias = true,
             Style = SKPaintStyle.Stroke,
             StrokeWidth = sq * 0.03f,
         };
         var text = Glyph(piece);
-        var bounds = default(SKRect);
-        glyph.MeasureText(text, ref bounds);
-        var y = cy - bounds.Top - bounds.Height / 2;
+        var metrics = font.Metrics;
+        var y = cy - (metrics.Ascent + metrics.Descent) / 2f;
         if (piece.Side == Side.White)
         {
             edge.Color = SKColors.Black.WithAlpha(220);
@@ -280,12 +401,9 @@ public class BoardView : SKCanvasView
             edge.Color = SKColors.White.WithAlpha(200);
             glyph.Color = SKColors.Black;
         }
-        canvas.DrawText(text, cx, y, edge);
-        canvas.DrawText(text, cx, y, glyph);
+        canvas.DrawText(text, cx, y, SKTextAlign.Center, font, edge);
+        canvas.DrawText(text, cx, y, SKTextAlign.Center, font, glyph);
     }
-
-    static Piece? PieceAt(MainViewModel vm, int index) =>
-        vm.State[index % 8, index / 8];
 
     static string Glyph(Piece piece) => (piece.Side, piece.Kind) switch
     {

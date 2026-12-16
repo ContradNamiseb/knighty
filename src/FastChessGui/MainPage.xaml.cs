@@ -1,4 +1,5 @@
-﻿using FastChessGui.Services;
+﻿using FastChessGui.Models;
+using FastChessGui.Services;
 using FastChessGui.Session;
 using FastChessGui.Themes;
 using FastChessGui.ViewModels;
@@ -11,15 +12,19 @@ public partial class MainPage : ContentPage
 
     readonly MainViewModel vm;
     readonly EngineRegistry registry = AppState.Registry;
-    FastChessSession? session;
-    IDispatcherTimer? clockTimer;
     readonly SoundService sounds = new();
     readonly System.Text.StringBuilder console = new();
+    FastChessSession? session;
+    IDispatcherTimer? clockTimer;
 
     bool sessionReady;
+    bool pageVisible;
     bool consoleVisible;
     bool keysHooked;
+    bool refreshingEngines;
     int lastHistoryCount;
+    bool windowHooked;
+
     bool analysisOn;
     bool analysisLoaded;
     bool playLoaded;
@@ -33,7 +38,6 @@ public partial class MainPage : ContentPage
     bool clockRunning;
     int whiteMs = 300_000;
     int blackMs = 300_000;
-    List<string> historyItems = new();
 
     public MainPage()
     {
@@ -47,27 +51,32 @@ public partial class MainPage : ContentPage
 
         ThemePicker.ItemsSource = vm.Themes.Available.Select(t => t.Name).ToList();
         ThemePicker.SelectedItem = vm.Theme.Name;
-        MultiPvPicker.ItemsSource = new[] { "1", "2", "3", "4" };
-        MultiPvPicker.SelectedIndex = 0;
+        MultiPvPicker.ItemsSource = new List<string> { "1", "2", "3", "4" };
+        MultiPvPicker.SelectedItem = "1";
+        ArrowsSwitch.IsToggled = vm.ShowPvArrows;
 
         vm.Themes.Changed += (_, _) => ApplyTheme();
         vm.PropertyChanged += (_, e) => SyncLabel(e.PropertyName);
 
         ApplyTheme();
         SyncAllLabels();
+        UpdatePlayerBars();
+        UpdateClocks();
+        RefreshHistory();
     }
-
-    bool windowHooked;
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        pageVisible = true;
         if (!windowHooked && Window is not null)
         {
             Window.Destroying += OnWindowDestroying;
             windowHooked = true;
         }
         RefreshEngines();
+        UpdatePlayerBars();
+        UpdateClocks();
         if (clockTimer is null)
         {
             clockTimer = Dispatcher.CreateTimer();
@@ -78,6 +87,12 @@ public partial class MainPage : ContentPage
         if (session is null)
             await InitSessionAsync();
         HookKeyboard();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        pageVisible = false;
     }
 
     protected override void OnHandlerChanged()
@@ -108,7 +123,7 @@ public partial class MainPage : ContentPage
     void HookKeyboard() { }
 #endif
 
-    // --- setup -------------------------------------------------------------
+    // --- setup ---------------------------------------------------------------
 
     async Task InitSessionAsync()
     {
@@ -127,10 +142,13 @@ public partial class MainPage : ContentPage
             vm.ApplyBoardState(st);
             lastHistoryCount = st.History.Count;
             RefreshHistory();
+            UpdatePlayerBars();
+            UpdateClocks();
             Board.InvalidateSurface();
             EvalBar.InvalidateSurface();
             SyncAllLabels();
             if (st.GameOver) clockRunning = false;
+            else if (grew && !watchOn) clockRunning = true;
             if (grew)
             {
                 var afterPieces = vm.State.PieceCount();
@@ -146,6 +164,7 @@ public partial class MainPage : ContentPage
             if (info.Engine == "analysis") vm.UpdateAnalysis(info);
             else vm.ApplyPlayInfo(info);
             EvalBar.InvalidateSurface();
+            Board.InvalidateSurface();
             SyncAllLabels();
         });
         s.BestMoveReceived += (_, bm) => MainThread.BeginInvokeOnMainThread(async () => await HandleBestMoveAsync(bm));
@@ -155,9 +174,12 @@ public partial class MainPage : ContentPage
             session = s;
             await s.SetPositionAsync();
             sessionReady = true;
-            clockRunning = true;
+            clockRunning = false;
             vm.SetStatus("Connected to fastchess --gui.");
             SyncAllLabels();
+            RefreshHistory();
+            UpdatePlayerBars();
+            UpdateClocks();
         }
         catch (Exception ex)
         {
@@ -169,87 +191,129 @@ public partial class MainPage : ContentPage
 
     void RefreshEngines()
     {
-        registry.Reload();
-        var names = registry.Engines.Select(e => e.Name).ToList();
-        var current = EnginePicker.SelectedItem as string;
-        EnginePicker.ItemsSource = names;
-        if (current is not null && names.Contains(current))
-            EnginePicker.SelectedItem = current;
-        else if (names.Count > 0)
-            EnginePicker.SelectedIndex = 0;
-        var opp = OpponentPicker.SelectedItem as string;
-        OpponentPicker.ItemsSource = names;
-        if (opp is not null && names.Contains(opp))
-            OpponentPicker.SelectedItem = opp;
-        else if (names.Count > 1)
-            OpponentPicker.SelectedIndex = 1;
-        else if (names.Count > 0)
-            OpponentPicker.SelectedIndex = 0;
+        refreshingEngines = true;
+        try
+        {
+            registry.Reload();
+            var names = registry.Engines.Select(e => e.Name).ToList();
+            var current = EnginePicker.SelectedItem as string;
+            EnginePicker.ItemsSource = names;
+            if (current is not null && names.Contains(current))
+                EnginePicker.SelectedItem = current;
+            else if (names.Count > 0)
+                EnginePicker.SelectedIndex = 0;
+
+            var opp = OpponentPicker.SelectedItem as string;
+            OpponentPicker.ItemsSource = names;
+            if (opp is not null && names.Contains(opp))
+                OpponentPicker.SelectedItem = opp;
+            else if (names.Count > 1)
+                OpponentPicker.SelectedIndex = 1;
+            else if (names.Count > 0)
+                OpponentPicker.SelectedIndex = 0;
+        }
+        finally
+        {
+            refreshingEngines = false;
+        }
     }
 
     void ApplyTheme()
     {
         var t = vm.Theme;
-        Root.BackgroundColor = Color.FromArgb(t.Background);
-        EvalLabel.TextColor = Color.FromArgb(t.Accent);
-        EngineLabel.TextColor = Color.FromArgb(t.Muted);
-        AnalysisLabel.TextColor = Color.FromArgb(t.Text);
-        GameLabel.TextColor = Color.FromArgb(t.Text);
-        HistoryList.BackgroundColor = Color.FromArgb(t.Panel);
-        ScoreLabel.TextColor = Color.FromArgb(t.Text);
-        FooterLabel.TextColor = Color.FromArgb(t.Muted);
-        WhiteClockLabel.TextColor = Color.FromArgb(t.Text);
-        BlackClockLabel.TextColor = Color.FromArgb(t.Text);
-        AutoReplyLabel.TextColor = Color.FromArgb(t.Text);
-        foreach (var b in new[] { NewButton, FlipButton, EnginesButton, TournamentButton, AnalyzeButton, EngineMoveButton, MoveNowButton,
-                     ConsoleButton, SoundButton, WatchButton, LiveButton, TakebackButton, ResignButton, OpenPgnButton, SavePgnButton, CopyFenButton, SetFenButton })
+        var bg = Color.FromArgb(t.Background);
+        var panel = Color.FromArgb(t.Panel);
+        var card = Color.FromArgb(t.Card);
+        var border = Color.FromArgb(t.Border);
+        var text = Color.FromArgb(t.Text);
+        var muted = Color.FromArgb(t.Muted);
+        var accent = Color.FromArgb(t.Accent);
+        var accentText = Color.FromArgb(t.AccentText);
+
+        if (Application.Current is { } app)
         {
-            b.BackgroundColor = Color.FromArgb(t.Card);
-            b.TextColor = Color.FromArgb(t.Text);
+            var res = app.Resources;
+            res["ThemeBackground"] = bg;
+            res["ThemePanel"] = panel;
+            res["ThemeCard"] = card;
+            res["ThemeBorder"] = border;
+            res["ThemeText"] = text;
+            res["ThemeMuted"] = muted;
+            res["ThemeAccent"] = accent;
+            res["ThemeAccentText"] = accentText;
         }
-        NewButton.BackgroundColor = Color.FromArgb(t.Accent);
-        NewButton.TextColor = Color.FromArgb(t.AccentText);
-        if (watchOn)
+
+        Root.BackgroundColor = bg;
+        EngineBar.BackgroundColor = panel;
+        EngineBar.Stroke = new SolidColorBrush(border);
+
+        foreach (var caption in new[] { EngineCaption, MultiPvCaption, AutoReplyCaption, OpponentCaption, ArrowsCaption, ThemeCaption })
+            caption.TextColor = muted;
+
+        foreach (var bar in new[] { TopPlayerBar, BottomPlayerBar })
         {
-            WatchButton.BackgroundColor = Color.FromArgb(t.Accent);
-            WatchButton.TextColor = Color.FromArgb(t.AccentText);
+            bar.BackgroundColor = panel;
+            bar.Stroke = new SolidColorBrush(border);
         }
-        AnalyzeButton.BackgroundColor = Color.FromArgb(analysisOn ? t.Accent : t.Card);
-        AnalyzeButton.TextColor = Color.FromArgb(analysisOn ? t.AccentText : t.Text);
+        TopNameLabel.TextColor = text;
+        BottomNameLabel.TextColor = text;
+        TopCapturedLabel.TextColor = muted;
+        BottomCapturedLabel.TextColor = muted;
+        TopAdvLabel.TextColor = accent;
+        BottomAdvLabel.TextColor = accent;
+        foreach (var badge in new[] { TopColorBadge, BottomColorBadge })
+            badge.Stroke = new SolidColorBrush(border);
+
+        RightDock.BackgroundColor = panel;
+        RightDock.Stroke = new SolidColorBrush(border);
+        EngineCard.BackgroundColor = card;
+        EngineCard.Stroke = new SolidColorBrush(border);
+        EvalLabel.TextColor = accent;
+        EngineLabel.TextColor = muted;
+        AnalysisLabel.TextColor = text;
+        GameLabel.TextColor = text;
+        NotationScroll.BackgroundColor = panel;
+
+        foreach (var clockCard in new[] { TopClockCard, BottomClockCard })
+            clockCard.BackgroundColor = card;
+
+        foreach (var b in new[] { NewButton, AnalyzeButton, TournamentButton, EnginesButton, FlipButton,
+                     ConsoleButton, SoundButton, EngineMoveButton, MoveNowButton, WatchButton, LiveButton,
+                     TakebackButton, ResignButton, OpenPgnButton, SavePgnButton, CopyFenButton, SetFenButton })
+        {
+            b.BackgroundColor = card;
+            b.TextColor = text;
+        }
+        NewButton.BackgroundColor = accent;
+        NewButton.TextColor = accentText;
+        AnalyzeButton.BackgroundColor = analysisOn ? accent : card;
+        AnalyzeButton.TextColor = analysisOn ? accentText : text;
+        WatchButton.BackgroundColor = watchOn ? accent : card;
+        WatchButton.TextColor = watchOn ? accentText : text;
+
         foreach (var p in new[] { EnginePicker, OpponentPicker, MultiPvPicker, ThemePicker })
         {
-            p.BackgroundColor = Color.FromArgb(t.Card);
-            p.TextColor = Color.FromArgb(t.Text);
+            p.BackgroundColor = card;
+            p.TextColor = text;
         }
-        FenEntry.BackgroundColor = Color.FromArgb(t.Card);
-        FenEntry.TextColor = Color.FromArgb(t.Text);
-        ConsoleDock.BackgroundColor = Color.FromArgb(t.Panel);
-        ConsoleLabel.TextColor = Color.FromArgb(t.Text);
+        foreach (var sw in new[] { AutoReplySwitch, ArrowsSwitch })
+            sw.OnColor = accent;
+
+        FenEntry.BackgroundColor = card;
+        FenEntry.TextColor = text;
+        StatusBar.BackgroundColor = panel;
+        StatusBar.Stroke = new SolidColorBrush(border);
+        FooterLabel.TextColor = muted;
+        RightStatusLabel.TextColor = muted;
+        ConsoleDock.BackgroundColor = panel;
+        ConsoleDock.Stroke = new SolidColorBrush(border);
+        ConsoleLabel.TextColor = text;
+
+        RefreshHistory();
+        UpdatePlayerBars();
+        UpdateClocks();
         Board.InvalidateSurface();
         EvalBar.InvalidateSurface();
-    }
-
-    void AppendConsole(string line)
-    {
-        console.AppendLine(line);
-        if (console.Length > 24000)
-            console.Remove(0, console.Length - 24000);
-        ConsoleLabel.Text = console.ToString();
-        try { _ = ConsoleScroll.ScrollToAsync(0, ConsoleScroll.ContentSize.Height, false); } catch { }
-    }
-
-    void OnConsoleClicked(object? sender, EventArgs e)
-    {
-        consoleVisible = !consoleVisible;
-        ConsoleDock.IsVisible = consoleVisible;
-        ConsoleButton.Text = consoleVisible ? "Hide console" : "Console";
-    }
-
-    void OnSoundClicked(object? sender, EventArgs e)
-    {
-        sounds.Muted = !sounds.Muted;
-        SoundButton.Text = sounds.Muted ? "Sound: Off" : "Sound: On";
-        vm.SetStatus(sounds.Muted ? "Sounds muted." : "Sounds on.");
     }
 
     void SyncAllLabels()
@@ -257,19 +321,23 @@ public partial class MainPage : ContentPage
         EvalLabel.Text = vm.EvalText;
         EngineLabel.Text = vm.EngineText;
         AnalysisLabel.Text = vm.AnalysisText;
-        ScoreLabel.Text = vm.ScoreText;
+        AnalysisScroll.IsVisible = vm.AnalysisText.Length > 0;
         FooterLabel.Text = vm.StatusText;
-        UpdateClocks();
     }
 
     void SyncLabel(string? name)
     {
         switch (name)
         {
-            case nameof(MainViewModel.EvalText): EvalLabel.Text = vm.EvalText; break;
+            case nameof(MainViewModel.EvalText):
+                EvalLabel.Text = vm.EvalText;
+                EvalBar.InvalidateSurface();
+                break;
             case nameof(MainViewModel.EngineText): EngineLabel.Text = vm.EngineText; break;
-            case nameof(MainViewModel.AnalysisText): AnalysisLabel.Text = vm.AnalysisText; break;
-            case nameof(MainViewModel.ScoreText): ScoreLabel.Text = vm.ScoreText; break;
+            case nameof(MainViewModel.AnalysisText):
+                AnalysisLabel.Text = vm.AnalysisText;
+                AnalysisScroll.IsVisible = vm.AnalysisText.Length > 0;
+                break;
             case nameof(MainViewModel.StatusText): FooterLabel.Text = vm.StatusText; break;
             case nameof(MainViewModel.Selected):
             case nameof(MainViewModel.State):
@@ -278,15 +346,164 @@ public partial class MainPage : ContentPage
         }
     }
 
+    // --- player bars / notation ---------------------------------------------
+
+    string EngineName() => EnginePicker.SelectedItem as string ?? "Engine";
+
+    string WhiteName() => watchOn
+        ? (EnginePicker.SelectedItem as string ?? "Engine A")
+        : autoReply ? "Human"
+        : (engineThinking && vm.State.SideToMove == Side.White ? $"{EngineName()} (W)" : "White");
+
+    string BlackName() => watchOn
+        ? (OpponentPicker.SelectedItem as string ?? "Engine B")
+        : autoReply ? EngineName()
+        : (engineThinking && vm.State.SideToMove == Side.Black ? $"{EngineName()} (B)" : "Black");
+
+    static string CapturedGlyphs(IReadOnlyList<PieceKind> list, bool capturedWhitePieces)
+    {
+        if (list.Count == 0) return string.Empty;
+        var map = capturedWhitePieces
+            ? new[] { "♕", "♖", "♗", "♘", "♙" }
+            : new[] { "♛", "♜", "♝", "♞", "♟" };
+        return string.Concat(list.Select(k => map[(int)k]));
+    }
+
+    void UpdatePlayerBars()
+    {
+        var mat = MaterialTracker.Compute(vm.State);
+        var topIsWhite = vm.Flipped; // default: Black top, White bottom (White top when flipped)
+
+        if (topIsWhite)
+        {
+            TopNameLabel.Text = WhiteName();
+            TopCapturedLabel.Text = CapturedGlyphs(mat.WhiteCaptured, false);
+            TopAdvLabel.Text = mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty;
+            BottomNameLabel.Text = BlackName();
+            BottomCapturedLabel.Text = CapturedGlyphs(mat.BlackCaptured, true);
+            BottomAdvLabel.Text = mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty;
+        }
+        else
+        {
+            TopNameLabel.Text = BlackName();
+            TopCapturedLabel.Text = CapturedGlyphs(mat.BlackCaptured, true);
+            TopAdvLabel.Text = mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty;
+            BottomNameLabel.Text = WhiteName();
+            BottomCapturedLabel.Text = CapturedGlyphs(mat.WhiteCaptured, false);
+            BottomAdvLabel.Text = mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty;
+        }
+
+        var t = vm.Theme;
+        var topWhite = topIsWhite;
+        TopColorLabel.Text = topWhite ? "♔" : "♚";
+        BottomColorLabel.Text = topWhite ? "♚" : "♔";
+        TopColorBadge.BackgroundColor = Color.FromArgb(topWhite ? t.EvalWhite : t.EvalBlack);
+        TopColorLabel.TextColor = Color.FromArgb(topWhite ? t.EvalBlack : t.EvalWhite);
+        BottomColorBadge.BackgroundColor = Color.FromArgb(topWhite ? t.EvalBlack : t.EvalWhite);
+        BottomColorLabel.TextColor = Color.FromArgb(topWhite ? t.EvalWhite : t.EvalBlack);
+    }
+
+    void UpdateClocks()
+    {
+        var topIsWhite = vm.Flipped; // matches player bars: Black top by default
+        TopClockLabel.Text = FormatClock(topIsWhite ? whiteMs : blackMs);
+        BottomClockLabel.Text = FormatClock(topIsWhite ? blackMs : whiteMs);
+        var t = vm.Theme;
+        var topActive = vm.State.SideToMove == (topIsWhite ? Side.White : Side.Black);
+        var border = new SolidColorBrush(Color.FromArgb(t.Border));
+        var accent = new SolidColorBrush(Color.FromArgb(t.Accent));
+        TopClockCard.Stroke = topActive ? accent : border;
+        BottomClockCard.Stroke = topActive ? border : accent;
+        TopClockCard.StrokeThickness = topActive ? 2.5 : 1;
+        BottomClockCard.StrokeThickness = topActive ? 1 : 2.5;
+        TopClockLabel.TextColor = Color.FromArgb(t.Text);
+        BottomClockLabel.TextColor = Color.FromArgb(t.Text);
+    }
+
     void RefreshHistory()
     {
-        historyItems = vm.History.Select((h, i) =>
-            $"{i / 2 + 1}{(i % 2 == 0 ? ". " : "... ")}{h.San}").ToList();
-        HistoryList.ItemsSource = historyItems;
-        HistoryList.SelectedItem = null;
+        var t = vm.Theme;
+        var rows = MovePairRow.Build(vm.StartFen, vm.History);
+        NotationRows.Children.Clear();
+        if (rows.Count == 0)
+        {
+            NotationRows.Children.Add(new Label
+            {
+                Text = "No moves yet.",
+                FontSize = 12,
+                TextColor = Color.FromArgb(t.Muted),
+                Padding = new Thickness(4, 4),
+            });
+        }
+        else
+        {
+            foreach (var row in rows)
+            {
+                var grid = new Grid
+                {
+                    ColumnDefinitions =
+                    {
+                        new ColumnDefinition(new GridLength(34)),
+                        new ColumnDefinition(GridLength.Star),
+                        new ColumnDefinition(GridLength.Star),
+                    },
+                    ColumnSpacing = 2,
+                };
+                grid.Add(new Label
+                {
+                    Text = $"{row.MoveNumber}.",
+                    FontSize = 12,
+                    TextColor = Color.FromArgb(t.Muted),
+                    VerticalOptions = LayoutOptions.Center,
+                    HorizontalTextAlignment = TextAlignment.End,
+                    Padding = new Thickness(0, 0, 4, 0),
+                }, 0);
+                grid.Add(PlyCell(row.WhiteSan, row.WhitePly, t), 1);
+                grid.Add(PlyCell(row.BlackSan, row.BlackPly, t), 2);
+                NotationRows.Children.Add(grid);
+            }
+        }
         GameLabel.Text = vm.GameOver
-            ? $"Game over: {vm.Result} ({vm.Termination})"
-            : vm.IsViewingHistory ? $"History — ply {vm.ViewingPly}/{vm.History.Count}" : "Game";
+            ? $"Game over: {vm.Result}"
+            : vm.IsViewingHistory
+                ? $"History {vm.ViewingPly}/{vm.History.Count}"
+                : "Game";
+        var live = !vm.IsViewingHistory;
+        LiveButton.BackgroundColor = Color.FromArgb(live ? t.Accent : t.Card);
+        LiveButton.TextColor = Color.FromArgb(live ? t.AccentText : t.Text);
+        if (live && rows.Count > 0)
+            Dispatcher.Dispatch(async () =>
+            {
+                try { await NotationScroll.ScrollToAsync(0, NotationScroll.ContentSize.Height, false); } catch { }
+            });
+    }
+
+    View PlyCell(string? san, int? ply, Theme t)
+    {
+        if (san is null || ply is null)
+            return new BoxView { Color = Colors.Transparent, HeightRequest = 26 };
+        var active = ply.Value == vm.ViewingPly;
+        var button = new Button
+        {
+            Text = san,
+            FontSize = 12,
+            Padding = new Thickness(2, 0),
+            HeightRequest = 26,
+            MinimumHeightRequest = 26,
+            CornerRadius = 4,
+            BorderWidth = 0,
+            BackgroundColor = Color.FromArgb(active ? t.Accent : t.Card),
+            TextColor = Color.FromArgb(active ? t.AccentText : t.Text),
+            CommandParameter = ply.Value,
+        };
+        button.Clicked += OnPlyCellClicked;
+        return button;
+    }
+
+    void OnPlyCellClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: int ply })
+            ScrubTo(ply);
     }
 
     // --- board interaction ---------------------------------------------------
@@ -343,9 +560,6 @@ public partial class MainPage : ContentPage
         }
     }
 
-    // Stop any running play search / watch match before changing position or
-    // starting a new game. Clears flags BEFORE stop so stale bestmove events
-    // (emitted by engine_stop) are ignored by HandleBestMoveAsync.
     async Task StopActivePlayAndWatchAsync()
     {
         if (session is null || !sessionReady)
@@ -385,7 +599,7 @@ public partial class MainPage : ContentPage
         var uci = from + to;
         if (candidates.Any(m => m.Length == 5))
         {
-            var choice = await DisplayActionSheet("Promote to", "Cancel", null, "Queen", "Rook", "Bishop", "Knight");
+            var choice = await DisplayActionSheetAsync("Promote to", "Cancel", null, "Queen", "Rook", "Bishop", "Knight");
             if (string.IsNullOrEmpty(choice) || choice == "Cancel")
             {
                 vm.SelectSquare(null);
@@ -398,6 +612,8 @@ public partial class MainPage : ContentPage
         try
         {
             await session!.ApplyMoveAsync(uci);
+            if (vm.History.Count > 0)
+                vm.SetStatus($"{vm.History[^1].San} played.");
             Board.InvalidateSurface();
             if (analysisOn) await RestartAnalysisAsync();
             if (autoReply && !vm.GameOver && !localGameOver)
@@ -432,6 +648,7 @@ public partial class MainPage : ContentPage
             await session.EngineLoadAsync(engineId, rec.Path, rec.Args, rec.Name, rec.Dir, opts);
             await session.EngineNewGameAsync(engineId);
             if (analysis) analysisLoaded = true; else playLoaded = true;
+            UpdatePlayerBars();
             return true;
         }
         catch (Exception ex)
@@ -452,6 +669,8 @@ public partial class MainPage : ContentPage
             AnalyzeButton.Text = "Analyze";
             ApplyTheme();
             try { await session.EngineStopAsync("analysis"); } catch { }
+            vm.ResetAnalysis();
+            Board.InvalidateSurface();
             vm.SetStatus("Analysis stopped.");
             return;
         }
@@ -469,6 +688,7 @@ public partial class MainPage : ContentPage
         {
             analysisOn = false;
             AnalyzeButton.Text = "Analyze";
+            ApplyTheme();
             vm.SetStatus(ex.Message);
         }
     }
@@ -495,7 +715,7 @@ public partial class MainPage : ContentPage
 
     async void OnEnginePicked(object? sender, EventArgs e)
     {
-        if (!sessionReady || session is null) return;
+        if (refreshingEngines || !sessionReady || session is null) return;
         if (watchOn)
             await StopWatchAsync("Engine changed.");
         if (analysisOn)
@@ -503,6 +723,8 @@ public partial class MainPage : ContentPage
             analysisOn = false;
             AnalyzeButton.Text = "Analyze";
             try { await session.EngineStopAsync("analysis"); } catch { }
+            vm.ResetAnalysis();
+            Board.InvalidateSurface();
         }
         try
         {
@@ -511,12 +733,14 @@ public partial class MainPage : ContentPage
             if (watchALoaded) { await session.EngineUnloadAsync("engineA"); watchALoaded = false; }
         }
         catch { }
+        ApplyTheme();
+        UpdatePlayerBars();
         vm.SetStatus(EnginePicker.SelectedItem is string n ? $"Engine: {n}" : "No engine selected.");
     }
 
     async void OnOpponentPicked(object? sender, EventArgs e)
     {
-        if (!sessionReady || session is null) return;
+        if (refreshingEngines || !sessionReady || session is null) return;
         if (watchOn)
             await StopWatchAsync("Opponent changed.");
         try
@@ -524,13 +748,22 @@ public partial class MainPage : ContentPage
             if (watchBLoaded) { await session.EngineUnloadAsync("engineB"); watchBLoaded = false; }
         }
         catch { }
+        UpdatePlayerBars();
         vm.SetStatus(OpponentPicker.SelectedItem is string n ? $"Opponent: {n}" : "No opponent selected.");
     }
 
     void OnAutoReplyToggled(object? sender, ToggledEventArgs e)
     {
         autoReply = e.Value;
+        UpdatePlayerBars();
         vm.SetStatus(autoReply ? "Auto engine reply is on." : "Auto engine reply is off.");
+    }
+
+    void OnArrowsToggled(object? sender, ToggledEventArgs e)
+    {
+        vm.ShowPvArrows = e.Value;
+        Board.InvalidateSurface();
+        vm.SetStatus(e.Value ? "PV arrows on." : "PV arrows off.");
     }
 
     async void OnEngineMoveClicked(object? sender, EventArgs e) => await EngineMoveAsync();
@@ -540,6 +773,7 @@ public partial class MainPage : ContentPage
         if (!CanPlay() || engineThinking || session is null) return;
         if (!await EnsureEngineLoadedAsync("play", analysis: false)) return;
         engineThinking = true;
+        UpdatePlayerBars();
         vm.SetStatus("Engine thinking…");
         try
         {
@@ -583,8 +817,9 @@ public partial class MainPage : ContentPage
         if (bm.Engine != "play")
             return;
         if (!engineThinking)
-            return; // stale bestmove from a stopped search (reset/resign)
+            return;
         engineThinking = false;
+        UpdatePlayerBars();
         if (!bm.Ok || string.IsNullOrWhiteSpace(bm.Move) || session is null || localGameOver)
             return;
         try
@@ -598,6 +833,8 @@ public partial class MainPage : ContentPage
             vm.SetStatus($"Engine move rejected: {ex.Message}");
         }
     }
+
+    // --- watch mode ----------------------------------------------------------
 
     async Task<bool> EnsureWatchEngineAsync(string engineId, bool first)
     {
@@ -654,6 +891,7 @@ public partial class MainPage : ContentPage
             watchOn = true;
             WatchButton.Text = "Stop watch";
             ApplyTheme();
+            UpdatePlayerBars();
             vm.SetStatus($"Watching {white} (White) vs {black} (Black)…");
             await WatchNextAsync();
         }
@@ -667,7 +905,7 @@ public partial class MainPage : ContentPage
     {
         if (!watchOn || session is null || vm.GameOver || watchThinking)
             return;
-        var engineId = vm.State.SideToMove == Models.Side.White ? "engineA" : "engineB";
+        var engineId = vm.State.SideToMove == Side.White ? "engineA" : "engineB";
         watchThinking = true;
         try
         {
@@ -686,12 +924,16 @@ public partial class MainPage : ContentPage
         watchThinking = false;
         WatchButton.Text = "Watch";
         ApplyTheme();
+        UpdatePlayerBars();
         if (session is not null && sessionReady)
         {
             try { if (watchALoaded) await session.EngineStopAsync("engineA"); } catch { }
             try { if (watchBLoaded) await session.EngineStopAsync("engineB"); } catch { }
         }
         vm.SetStatus(message);
+        clockRunning = sessionReady && !vm.GameOver && !localGameOver && !watchOn && vm.History.Count > 0;
+        UpdatePlayerBars();
+        UpdateClocks();
     }
 
     // --- toolbar / history / files ------------------------------------------
@@ -704,12 +946,14 @@ public partial class MainPage : ContentPage
             await StopActivePlayAndWatchAsync();
             await session.SetPositionAsync();
             localGameOver = false;
-            clockRunning = true;
+            clockRunning = false;
             whiteMs = blackMs = 300_000;
+            lastHistoryCount = 0;
             vm.ResetAnalysis();
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
             vm.SetStatus("New game.");
+            UpdatePlayerBars();
             UpdateClocks();
         }
         catch (Exception ex) { vm.SetStatus(ex.Message); }
@@ -719,50 +963,31 @@ public partial class MainPage : ContentPage
     {
         vm.Flip();
         Board.InvalidateSurface();
+        EvalBar.InvalidateSurface();
+        UpdatePlayerBars();
+        UpdateClocks();
     }
 
     void OnFlipClicked(object? sender, EventArgs e) => FlipBoard();
+
+    async void OnEnginesClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(EnginesPage));
+
+    async void OnTournamentClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(TournamentPage));
 
     void ScrubTo(int ply)
     {
         if (vm.BoardState is null) return;
         vm.ShowPly(ply);
         RefreshHistory();
+        UpdatePlayerBars();
         Board.InvalidateSurface();
     }
 
-    async void OnEnginesClicked(object? sender, EventArgs e)
-    {
-        await Shell.Current.GoToAsync(nameof(EnginesPage));
-    }
-
-    async void OnTournamentClicked(object? sender, EventArgs e)
-    {
-        await Shell.Current.GoToAsync(nameof(TournamentPage));
-    }
-
-    void OnHistorySelected(object? sender, SelectionChangedEventArgs e)
-    {
-        if (e.CurrentSelection.FirstOrDefault() is not string item) return;
-        var idx = historyItems.IndexOf(item);
-        if (idx >= 0)
-        {
-            vm.ShowPly(idx + 1);
-            RefreshHistory();
-            Board.InvalidateSurface();
-        }
-    }
-
     void OnLiveClicked(object? sender, EventArgs e) => ScrubTo(vm.History.Count);
-
     void Scrub(int delta) => ScrubTo(vm.ViewingPly + delta);
-
     void OnScrubFirst(object? sender, EventArgs e) => ScrubTo(0);
-
     void OnScrubPrev(object? sender, EventArgs e) => Scrub(-1);
-
     void OnScrubNext(object? sender, EventArgs e) => Scrub(1);
-
     void OnScrubLast(object? sender, EventArgs e) => ScrubTo(vm.History.Count);
 
     async void OnTakebackClicked(object? sender, EventArgs e)
@@ -778,6 +1003,7 @@ public partial class MainPage : ContentPage
             var start = vm.StartFen == StartPos ? null : vm.StartFen;
             await session.SetPositionAsync(start, moves);
             localGameOver = false;
+            clockRunning = !vm.GameOver && !watchOn && vm.History.Count > 0;
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
             vm.SetStatus($"Took back {remove} plies.");
@@ -818,7 +1044,9 @@ public partial class MainPage : ContentPage
         if (session is null || !sessionReady) return;
         try
         {
-            var pgn = await session.ExportPgnAsync("FastChess GUI", "Human", vm.EngineText.Length > 0 ? "Engine" : "?");
+            var white = WhiteName();
+            var black = BlackName();
+            var pgn = await session.ExportPgnAsync("FastChess GUI", white, black);
             var dir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var path = Path.Combine(dir, $"fastchess-{DateTime.Now:yyyyMMdd-HHmmss}.pgn");
             await File.WriteAllTextAsync(path, pgn);
@@ -845,8 +1073,12 @@ public partial class MainPage : ContentPage
             await StopActivePlayAndWatchAsync();
             await session.SetPositionAsync(fen);
             localGameOver = false;
+            clockRunning = false;
+            whiteMs = blackMs = 300_000;
+            lastHistoryCount = 0;
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
+            UpdateClocks();
             vm.SetStatus("Position set from FEN.");
         }
         catch (Exception ex) { vm.SetStatus($"FEN rejected: {ex.Message}"); }
@@ -859,13 +1091,36 @@ public partial class MainPage : ContentPage
         ApplyTheme();
     }
 
-    // --- clocks --------------------------------------------------------------
+    // --- console / sound / clocks -------------------------------------------
+
+    void OnConsoleClicked(object? sender, EventArgs e)
+    {
+        consoleVisible = !consoleVisible;
+        ConsoleDock.IsVisible = consoleVisible;
+        ConsoleButton.Text = consoleVisible ? "Hide console" : "Console";
+    }
+
+    void OnSoundClicked(object? sender, EventArgs e)
+    {
+        sounds.Muted = !sounds.Muted;
+        SoundButton.Text = sounds.Muted ? "Sound: Off" : "Sound: On";
+        vm.SetStatus(sounds.Muted ? "Sounds muted." : "Sounds on.");
+    }
+
+    void AppendConsole(string line)
+    {
+        console.AppendLine(line);
+        if (console.Length > 24000)
+            console.Remove(0, console.Length - 24000);
+        ConsoleLabel.Text = console.ToString();
+        try { _ = ConsoleScroll.ScrollToAsync(0, ConsoleScroll.ContentSize.Height, false); } catch { }
+    }
 
     void TickClock()
     {
-        if (!clockRunning || !sessionReady || vm.GameOver || localGameOver || vm.BoardState is null)
+        if (!pageVisible || !clockRunning || watchOn || !sessionReady || vm.GameOver || localGameOver || vm.BoardState is null)
             return;
-        if (vm.State.SideToMove == Models.Side.White) whiteMs = Math.Max(0, whiteMs - 1000);
+        if (vm.State.SideToMove == Side.White) whiteMs = Math.Max(0, whiteMs - 1000);
         else blackMs = Math.Max(0, blackMs - 1000);
         if (whiteMs == 0 || blackMs == 0)
         {
@@ -874,12 +1129,6 @@ public partial class MainPage : ContentPage
             vm.SetStatus(whiteMs == 0 ? "White lost on time." : "Black lost on time.");
         }
         UpdateClocks();
-    }
-
-    void UpdateClocks()
-    {
-        WhiteClockLabel.Text = FormatClock(whiteMs);
-        BlackClockLabel.Text = FormatClock(blackMs);
     }
 
     static string FormatClock(int ms)

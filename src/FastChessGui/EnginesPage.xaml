@@ -2,42 +2,92 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FastChessGui.EnginesPage"
-             Title="Engine Manager">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="16" RowSpacing="10">
-        <Label Grid.Row="0" Text="Engines" FontSize="22" FontAttributes="Bold" />
+             Title="Engine Manager"
+             Shell.NavBarIsVisible="False">
+    <Grid RowDefinitions="Auto,*" Padding="10,8" RowSpacing="6">
+        <VerticalStackLayout Grid.Row="0" Spacing="6">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Button x:Name="BackButton" Text="← Back" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnBackClicked" />
+                <Label Grid.Column="1" x:Name="HeaderLabel" Text="Engine Manager" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
+            </Grid>
 
-        <VerticalStackLayout Grid.Row="1" Spacing="6">
-            <Entry x:Name="NameEntry" Placeholder="Name (e.g. Lc0)" />
-            <HorizontalStackLayout Spacing="6">
-                <Entry x:Name="PathEntry" Placeholder="Engine executable path" HorizontalOptions="FillAndExpand" />
-                <Button Text="Browse…" Clicked="OnBrowsePath" />
-            </HorizontalStackLayout>
-            <Entry x:Name="ArgsEntry" Placeholder="Arguments (e.g. --weights=C:/nets/net.pb.gz)" />
-            <HorizontalStackLayout Spacing="6">
-                <Entry x:Name="DirEntry" Placeholder="Working directory (optional)" HorizontalOptions="FillAndExpand" />
-                <Button Text="Browse…" Clicked="OnBrowseDir" />
-            </HorizontalStackLayout>
-            <Entry x:Name="OptionsEntry" Placeholder="UCI options (Name=Value; Name2=Value2)" />
-            <HorizontalStackLayout Spacing="8">
-                <Button x:Name="SaveButton" Text="Save engine" Clicked="OnSave" />
-                <Button x:Name="TestButton" Text="Test compliance" Clicked="OnTest" />
-                <Button x:Name="DeleteButton" Text="Delete selected" Clicked="OnDelete" />
-            </HorizontalStackLayout>
-            <Label x:Name="StatusLabel" FontSize="12" />
+            <Border x:Name="FormCard" StrokeThickness="1" Padding="8">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="8" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="5">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Label Text="Name" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="NameEntry" Grid.Column="1" Placeholder="Name (e.g. Lc0)" FontSize="12" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                        <Label Text="Executable" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="PathEntry" Grid.Column="1" Placeholder="Engine executable path" FontSize="12"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                        <Button x:Name="BrowsePathButton" Grid.Column="2" Text="Browse…" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" Clicked="OnBrowsePath" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Label Text="Arguments" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="ArgsEntry" Grid.Column="1" Placeholder="Arguments (e.g. --weights=C:/nets/net.pb.gz)" FontSize="12"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                        <Label Text="Work dir" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="DirEntry" Grid.Column="1" Placeholder="Working directory (optional)" FontSize="12"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                        <Button x:Name="BrowseDirButton" Grid.Column="2" Text="Browse…" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" Clicked="OnBrowseDir" />
+                    </Grid>
+
+                    <!-- Raw fallback when no option schema has been discovered yet -->
+                    <Grid x:Name="RawOptionsRow" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Label Text="Options" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="OptionsEntry" Grid.Column="1" Placeholder="UCI options raw fallback (Name=Value; Name2=Value2)" FontSize="12"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    </Grid>
+
+                    <!-- Typed UCI option editor (populated from Discover &amp; Test schema) -->
+                    <Grid x:Name="SchemaTools" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="False">
+                        <Label Text="Options" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="OptionFilterEntry" Grid.Column="1" Placeholder="Filter UCI options…" FontSize="12" TextChanged="OnOptionFilterChanged"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                        <Button x:Name="ResetOptionsButton" Grid.Column="2" Text="Reset defaults" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" Clicked="OnResetOptions" />
+                    </Grid>
+                    <Border x:Name="SchemaBorder" IsVisible="False" StrokeThickness="1" Padding="6">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="6" />
+                        </Border.StrokeShape>
+                        <ScrollView HeightRequest="190">
+                            <VerticalStackLayout x:Name="OptionsPanel" Spacing="3" />
+                        </ScrollView>
+                    </Border>
+
+                    <HorizontalStackLayout Spacing="6">
+                        <Button x:Name="SaveButton" Text="Save engine" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnSave" />
+                        <Button x:Name="TestButton" Text="Discover &amp; Test" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnTest" />
+                        <Button x:Name="DeleteButton" Text="Delete selected" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnDelete" />
+                    </HorizontalStackLayout>
+                    <Label x:Name="StatusLabel" FontSize="11" />
+                </VerticalStackLayout>
+            </Border>
         </VerticalStackLayout>
 
-        <Label Grid.Row="2" Text="Saved engines" FontAttributes="Bold" />
-        <CollectionView Grid.Row="3" x:Name="EngineList" SelectionMode="Single" SelectionChanged="OnEngineSelected">
-            <CollectionView.ItemTemplate>
-                <DataTemplate>
-                    <VerticalStackLayout Padding="6,4">
-                        <Label Text="{Binding Name}" FontAttributes="Bold" />
-                        <Label Text="{Binding Path}" FontSize="11" />
-                    </VerticalStackLayout>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-
-        <Label Grid.Row="4" FontSize="11" Text="Engines are launched by fastchess --gui; options are saved per engine." />
+        <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="4">
+            <Label x:Name="SavedLabel" Text="Saved engines" FontSize="12" FontAttributes="Bold" />
+            <Border Grid.Row="1" x:Name="ListCard" StrokeThickness="1" Padding="4">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="8" />
+                </Border.StrokeShape>
+                <CollectionView x:Name="EngineList" SelectionMode="Single" SelectionChanged="OnEngineSelected">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <VerticalStackLayout Padding="6,4">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="13" />
+                                <Label Text="{Binding Path}" FontSize="11" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Border>
+        </Grid>
     </Grid>
 </ContentPage>

@@ -1,42 +1,87 @@
+using System.Globalization;
 using FastChessGui.Session;
-using FastChessGui.Themes;
 
 namespace FastChessGui;
 
 public partial class EnginesPage : ContentPage
 {
+    sealed class OptionRow
+    {
+        public required EngineOptionInfo Schema;
+        public required View Control;
+    }
+
     readonly EngineRegistry registry = AppState.Registry;
+    readonly List<OptionRow> optionRows = new();
+    readonly Dictionary<string, string> workingValues = new();
+    List<EngineOptionInfo>? allSchema;
     EngineRecord? selected;
+    bool? compliant;
 
     public EnginesPage()
     {
         InitializeComponent();
+        StatusLabel.Text = "Select an engine or add a new one, then Discover & Test.";
         ApplyTheme();
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        Refresh();
+        registry.Reload();
+        RefreshList();
+        if (registry.Engines.Count == 0)
+            StatusLabel.Text = "No engines yet. Add lc0.exe or Stockfish, then Discover & Test.";
+        ApplyTheme();
     }
 
-    void Refresh()
-    {
-        EngineList.ItemsSource = registry.Engines.ToList();
-        StatusLabel.Text = registry.Engines.Count == 0
-            ? "No engines yet. Add the path to lc0.exe or Stockfish."
-            : $"{registry.Engines.Count} engine(s) saved.";
-    }
+    async void OnBackClicked(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync("..");
 
     void ApplyTheme()
     {
         try
         {
-            var theme = AppState.Themes.Current;
-            BackgroundColor = Color.FromArgb(theme.Background);
-            StatusLabel.TextColor = Color.FromArgb(theme.Muted);
+            var t = AppState.Themes.Current;
+            var bg = Color.FromArgb(t.Background);
+            var panel = Color.FromArgb(t.Panel);
+            var card = Color.FromArgb(t.Card);
+            var border = new SolidColorBrush(Color.FromArgb(t.Border));
+            var text = Color.FromArgb(t.Text);
+            var muted = Color.FromArgb(t.Muted);
+
+            BackgroundColor = bg;
+            HeaderLabel.TextColor = text;
+            SavedLabel.TextColor = text;
+            StatusLabel.TextColor = muted;
+            FormCard.BackgroundColor = panel;
+            FormCard.Stroke = border;
+            ListCard.BackgroundColor = panel;
+            ListCard.Stroke = border;
+            SchemaBorder.BackgroundColor = card;
+            SchemaBorder.Stroke = border;
+            foreach (var e in new[] { NameEntry, PathEntry, ArgsEntry, DirEntry, OptionsEntry, OptionFilterEntry })
+            {
+                e.BackgroundColor = card;
+                e.TextColor = text;
+                e.PlaceholderColor = muted;
+            }
+            foreach (var b in new[] { BackButton, BrowsePathButton, BrowseDirButton, ResetOptionsButton, DeleteButton, TestButton })
+            {
+                b.BackgroundColor = card;
+                b.TextColor = text;
+            }
+            SaveButton.BackgroundColor = Color.FromArgb(t.Accent);
+            SaveButton.TextColor = Color.FromArgb(t.AccentText);
+            RebuildOptionRows();
         }
         catch { }
+    }
+
+    void RefreshList()
+    {
+        EngineList.ItemsSource = registry.Engines.ToList();
+        SavedLabel.Text = $"Saved engines ({registry.Engines.Count})";
     }
 
     async void OnBrowsePath(object? sender, EventArgs e)
@@ -66,16 +111,301 @@ public partial class EnginesPage : ContentPage
         selected = e.CurrentSelection.FirstOrDefault() as EngineRecord;
         if (selected is null)
             return;
+        compliant = selected.Compliant;
         NameEntry.Text = selected.Name;
         PathEntry.Text = selected.Path;
         ArgsEntry.Text = selected.Args ?? string.Empty;
         DirEntry.Text = selected.Dir ?? string.Empty;
-        OptionsEntry.Text = selected.Options is null
-            ? string.Empty
-            : string.Join("; ", selected.Options.Select(kv => $"{kv.Key}={kv.Value}"));
+        if (selected.OptionSchema is { Count: > 0 } schema)
+            ShowSchema(schema, selected.Options);
+        else
+            ShowRaw(selected.Options);
     }
 
-    static Dictionary<string, string> ParseOptions(string? text)
+    void ShowRaw(IReadOnlyDictionary<string, string>? options)
+    {
+        allSchema = null;
+        workingValues.Clear();
+        optionRows.Clear();
+        OptionsPanel.Children.Clear();
+        RawOptionsRow.IsVisible = true;
+        OptionsEntry.Text = options is null ? string.Empty : string.Join("; ", options.Select(kv => $"{kv.Key}={kv.Value}"));
+        SchemaTools.IsVisible = false;
+        SchemaBorder.IsVisible = false;
+        if (OptionFilterEntry.Text is { Length: > 0 })
+            OptionFilterEntry.Text = string.Empty;
+    }
+
+    void ShowSchema(List<EngineOptionInfo> schema, IReadOnlyDictionary<string, string>? saved, Dictionary<string, string>? working = null)
+    {
+        allSchema = schema;
+        workingValues.Clear();
+        foreach (var opt in schema)
+        {
+            if (opt.Type == "button") continue;
+            workingValues[opt.Name] = opt.Value;
+        }
+        if (saved is not null)
+            foreach (var kv in saved)
+                if (workingValues.ContainsKey(kv.Key))
+                    workingValues[kv.Key] = kv.Value;
+        if (working is not null)
+            foreach (var kv in working)
+                if (workingValues.ContainsKey(kv.Key))
+                    workingValues[kv.Key] = kv.Value;
+        RawOptionsRow.IsVisible = false;
+        SchemaTools.IsVisible = true;
+        SchemaBorder.IsVisible = true;
+        if (OptionFilterEntry.Text is { Length: > 0 })
+            OptionFilterEntry.Text = string.Empty; // triggers rebuild
+        else
+            RebuildOptionRows();
+    }
+
+    void OnOptionFilterChanged(object? sender, TextChangedEventArgs e) => RebuildOptionRows();
+
+    void OnResetOptions(object? sender, EventArgs e)
+    {
+        if (allSchema is null) return;
+        workingValues.Clear();
+        foreach (var opt in allSchema)
+            if (opt.Type != "button") workingValues[opt.Name] = opt.Value;
+        RebuildOptionRows();
+        StatusLabel.Text = "Options reset to engine defaults.";
+    }
+
+    void RebuildOptionRows()
+    {
+        if (allSchema is null)
+            return;
+        var t = AppState.Themes.Current;
+        var text = Color.FromArgb(t.Text);
+        var muted = Color.FromArgb(t.Muted);
+        var card = Color.FromArgb(t.Card);
+        var accent = Color.FromArgb(t.Accent);
+        var filter = OptionFilterEntry.Text?.Trim() ?? string.Empty;
+
+        OptionsPanel.Children.Clear();
+        optionRows.Clear();
+        foreach (var opt in allSchema)
+        {
+            if (opt.Type == "button") continue;
+            if (filter.Length > 0 && !opt.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
+            var value = workingValues.TryGetValue(opt.Name, out var v) ? v : opt.Value;
+
+            var grid = new Grid
+            {
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(new GridLength(170)),
+                    new ColumnDefinition(GridLength.Star),
+                },
+                ColumnSpacing = 6,
+            };
+            grid.Add(new Label
+            {
+                Text = opt.Name,
+                FontSize = 12,
+                TextColor = text,
+                VerticalOptions = LayoutOptions.Center,
+                LineBreakMode = LineBreakMode.TailTruncation,
+            }, 0);
+
+            View control = opt.Type switch
+            {
+                "check" => BuildCheck(opt, value, accent),
+                "spin" => BuildSpin(opt, value, card, text, muted),
+                "combo" => BuildCombo(opt, value, card, text),
+                _ => BuildString(opt, value, card, text, muted),
+            };
+            grid.Add(control, 1);
+            OptionsPanel.Children.Add(grid);
+            optionRows.Add(new OptionRow { Schema = opt, Control = control });
+        }
+        if (OptionsPanel.Children.Count == 0)
+        {
+            OptionsPanel.Children.Add(new Label
+            {
+                Text = filter.Length > 0 ? "No options match this filter." : "This engine exposes no configurable options.",
+                FontSize = 11,
+                TextColor = muted,
+                Padding = new Thickness(2, 4),
+            });
+        }
+    }
+
+    View BuildCheck(EngineOptionInfo opt, string value, Color accent)
+    {
+        var sw = new Switch { IsToggled = string.Equals(value, "true", StringComparison.OrdinalIgnoreCase), OnColor = accent };
+        sw.Toggled += (_, e) => workingValues[opt.Name] = e.Value ? "true" : "false";
+        return sw;
+    }
+
+    View BuildSpin(EngineOptionInfo opt, string value, Color card, Color text, Color muted)
+    {
+        var entry = new Entry
+        {
+            Text = value,
+            Keyboard = Keyboard.Numeric,
+            FontSize = 12,
+            BackgroundColor = card,
+            TextColor = text,
+            PlaceholderColor = muted,
+        };
+        entry.TextChanged += (_, e) => workingValues[opt.Name] = e.NewTextValue ?? string.Empty;
+        if (opt.Min is null && opt.Max is null)
+            return entry;
+
+        var hint = opt.Min is not null && opt.Max is not null ? $"{opt.Min}..{opt.Max}"
+            : opt.Min is not null ? $"min {opt.Min}" : $"max {opt.Max}";
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
+            },
+            ColumnSpacing = 6,
+        };
+        row.Add(entry, 0);
+        row.Add(new Label
+        {
+            Text = hint,
+            FontSize = 10,
+            TextColor = muted,
+            VerticalOptions = LayoutOptions.Center,
+        }, 1);
+        return row;
+    }
+
+    View BuildCombo(EngineOptionInfo opt, string value, Color card, Color text)
+    {
+        var choices = opt.Vars.Count > 0 ? opt.Vars.ToList() : new List<string> { value };
+        if (!choices.Contains(value))
+            choices.Add(value);
+        var picker = new Picker
+        {
+            ItemsSource = choices,
+            SelectedItem = choices.Contains(value) ? value : choices[0],
+            FontSize = 12,
+            BackgroundColor = card,
+            TextColor = text,
+        };
+        picker.SelectedIndexChanged += (_, _) =>
+        {
+            if (picker.SelectedItem is string s) workingValues[opt.Name] = s;
+        };
+        return picker;
+    }
+
+    View BuildString(EngineOptionInfo opt, string value, Color card, Color text, Color muted)
+    {
+        var entry = new Entry
+        {
+            Text = value,
+            FontSize = 12,
+            BackgroundColor = card,
+            TextColor = text,
+            PlaceholderColor = muted,
+        };
+        entry.TextChanged += (_, e) => workingValues[opt.Name] = e.NewTextValue ?? string.Empty;
+        var lower = opt.Name.ToLowerInvariant();
+        var pathLike = lower.Contains("file") || lower.Contains("path") || lower.Contains("dir") || lower.Contains("weights");
+        if (!pathLike)
+            return entry;
+
+        var browse = new Button
+        {
+            Text = "Browse…",
+            FontSize = 11,
+            HeightRequest = 30,
+            MinimumHeightRequest = 30,
+            Padding = new Thickness(8, 0),
+            BackgroundColor = card,
+            TextColor = text,
+        };
+        var dirLike = lower.Contains("dir") || (lower.Contains("path") && !lower.Contains("file") && !lower.Contains("weights"));
+        browse.Clicked += async (_, _) =>
+        {
+            try
+            {
+                var pick = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = $"Select {opt.Name}" });
+                if (pick is null) return;
+                entry.Text = dirLike ? Path.GetDirectoryName(pick.FullPath) ?? pick.FullPath : pick.FullPath;
+            }
+            catch (Exception ex) { StatusLabel.Text = ex.Message; }
+        };
+        var row = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            ColumnSpacing = 4,
+        };
+        row.Add(entry, 0);
+        row.Add(browse, 1);
+        return row;
+    }
+
+    // Validates every spin value against min/max: non-numeric values abort,
+    // out-of-range values are clamped back into the editor.
+    bool NormalizeSpins(out string? error)
+    {
+        error = null;
+        if (allSchema is null) return true;
+        var changed = false;
+        foreach (var opt in allSchema)
+        {
+            if (opt.Type != "spin") continue;
+            var raw = workingValues.TryGetValue(opt.Name, out var v) ? v : opt.Value;
+            if (!TryClampSpin(opt, raw, out var norm))
+            {
+                var range = opt.Min is not null && opt.Max is not null ? $" between {opt.Min} and {opt.Max}" : string.Empty;
+                error = $"{opt.Name} must be a number{range}.";
+                return false;
+            }
+            if (!string.Equals(norm, raw, StringComparison.Ordinal))
+            {
+                workingValues[opt.Name] = norm;
+                changed = true;
+            }
+        }
+        if (changed) RebuildOptionRows();
+        return true;
+    }
+
+    Dictionary<string, string> CollectOptions()
+    {
+        if (allSchema is null)
+            return ParseRawOptions(OptionsEntry.Text);
+        var result = new Dictionary<string, string>();
+        foreach (var opt in allSchema)
+        {
+            if (opt.Type == "button") continue;
+            var val = workingValues.TryGetValue(opt.Name, out var v) ? v : opt.Value;
+            if (opt.Type == "spin" && TryClampSpin(opt, val, out var clamped))
+                val = clamped;
+            var isDefault = opt.Type == "check"
+                ? string.Equals(val, opt.Value, StringComparison.OrdinalIgnoreCase)
+                : string.Equals(val, opt.Value, StringComparison.Ordinal);
+            if (!isDefault)
+                result[opt.Name] = val;
+        }
+        return result;
+    }
+
+    static bool TryClampSpin(EngineOptionInfo opt, string value, out string result)
+    {
+        result = opt.Value;
+        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
+            return false;
+        if (double.TryParse(opt.Min, NumberStyles.Float, CultureInfo.InvariantCulture, out var mn) && v < mn) v = mn;
+        if (double.TryParse(opt.Max, NumberStyles.Float, CultureInfo.InvariantCulture, out var mx) && v > mx) v = mx;
+        result = Math.Abs(v - Math.Round(v)) < 1e-9
+            ? ((long)Math.Round(v)).ToString(CultureInfo.InvariantCulture)
+            : v.ToString("0.####", CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    static Dictionary<string, string> ParseRawOptions(string? text)
     {
         var result = new Dictionary<string, string>();
         if (string.IsNullOrWhiteSpace(text))
@@ -89,6 +419,8 @@ public partial class EnginesPage : ContentPage
         return result;
     }
 
+    static string? NullIfBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
     void OnSave(object? sender, EventArgs e)
     {
         var name = NameEntry.Text?.Trim() ?? string.Empty;
@@ -98,12 +430,20 @@ public partial class EnginesPage : ContentPage
             StatusLabel.Text = "Name and path are required.";
             return;
         }
-        registry.AddOrUpdate(new EngineRecord(name, path, NullIfBlank(ArgsEntry.Text), NullIfBlank(DirEntry.Text), ParseOptions(OptionsEntry.Text)));
-        Refresh();
-        StatusLabel.Text = $"Saved '{name}'.";
+        if (!NormalizeSpins(out var error))
+        {
+            StatusLabel.Text = error;
+            return;
+        }
+        var options = CollectOptions();
+        var record = new EngineRecord(name, path, NullIfBlank(ArgsEntry.Text), NullIfBlank(DirEntry.Text),
+            options, compliant, allSchema?.ToList());
+        registry.AddOrUpdate(record);
+        selected = record;
+        RefreshList();
+        EngineList.SelectedItem = record;
+        StatusLabel.Text = $"Saved '{name}' ({options.Count} modified option(s)).";
     }
-
-    static string? NullIfBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     void OnDelete(object? sender, EventArgs e)
     {
@@ -114,7 +454,10 @@ public partial class EnginesPage : ContentPage
             return;
         }
         selected = null;
-        Refresh();
+        compliant = null;
+        NameEntry.Text = PathEntry.Text = ArgsEntry.Text = DirEntry.Text = string.Empty;
+        ShowRaw(null);
+        RefreshList();
         StatusLabel.Text = $"Deleted '{name}'.";
     }
 
@@ -127,28 +470,55 @@ public partial class EnginesPage : ContentPage
             StatusLabel.Text = "Path is required.";
             return;
         }
+        if (!NormalizeSpins(out var spinError))
+        {
+            StatusLabel.Text = spinError;
+            return;
+        }
         var fastchess = FastChessLocator.Find();
         if (fastchess is null)
         {
             StatusLabel.Text = "fastchess.exe not found (set FASTCHESS_PATH or build the fork).";
             return;
         }
-        StatusLabel.Text = "Testing engine…";
-        await using var session = new FastChessSession();
+        StatusLabel.Text = "Discovering engine options…";
+        TestButton.IsEnabled = false;
         try
         {
+            await using var session = new FastChessSession();
             await session.StartAsync(fastchess);
-            var load = await session.EngineLoadAsync("test", path, ArgsEntry.Text, name, DirEntry.Text, ParseOptions(OptionsEntry.Text));
-            var compliant = await session.EngineComplianceAsync("test");
+            var current = CollectOptions();
+            var args = NullIfBlank(ArgsEntry.Text);
+            var dir = NullIfBlank(DirEntry.Text);
+            var load = await session.EngineLoadAsync("test", path, args, name, dir, current);
+            var passed = await session.EngineComplianceAsync("test");
             await session.EngineUnloadAsync("test");
-            StatusLabel.Text = $"OK: {load.Name} ({load.Options.Count} options) · compliance: {(compliant ? "pass" : "fail")}";
+            var schema = load.Options.ToList();
+            var hasSchema = schema.Count > 0;
+            if (hasSchema)
+                ShowSchema(schema, current);
+            else
+                ShowRaw(current);
+            compliant = passed;
             if (!string.IsNullOrEmpty(name))
-                registry.AddOrUpdate(new EngineRecord(name!, path!, NullIfBlank(ArgsEntry.Text), NullIfBlank(DirEntry.Text), ParseOptions(OptionsEntry.Text), compliant));
-            Refresh();
+            {
+                var record = new EngineRecord(name, path, args, dir, CollectOptions(), passed,
+                    hasSchema ? schema : null);
+                registry.AddOrUpdate(record);
+                selected = record;
+                RefreshList();
+                EngineList.SelectedItem = record;
+            }
+            StatusLabel.Text = $"OK: {load.Name} · {schema.Count} options · compliance {(passed ? "pass" : "fail")}" +
+                (string.IsNullOrEmpty(name) ? " (no name — not saved)." : ".");
         }
         catch (Exception ex)
         {
             StatusLabel.Text = $"FAILED: {ex.Message}";
+        }
+        finally
+        {
+            TestButton.IsEnabled = true;
         }
     }
 }

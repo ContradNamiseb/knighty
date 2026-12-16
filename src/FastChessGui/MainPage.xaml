@@ -3,78 +3,176 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:FastChessGui.Controls"
              x:Class="FastChessGui.MainPage"
-             Title="FastChess GUI">
-    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto,Auto,Auto" Padding="8" RowSpacing="8">
-        <ScrollView Grid.Row="0" Orientation="Horizontal">
-            <HorizontalStackLayout Spacing="6">
-                <Button x:Name="NewButton" Text="New game" Clicked="OnNewClicked" />
-                <Button x:Name="FlipButton" Text="Flip" Clicked="OnFlipClicked" />
-                <Button x:Name="EnginesButton" Text="Engines" Clicked="OnEnginesClicked" />
-                <Button x:Name="TournamentButton" Text="Tournament" Clicked="OnTournamentClicked" />
-                <Button x:Name="AnalyzeButton" Text="Analyze" Clicked="OnAnalyzeClicked" />
-                <Picker x:Name="EnginePicker" Title="Engine" WidthRequest="150" SelectedIndexChanged="OnEnginePicked" />
-                <Picker x:Name="OpponentPicker" Title="Opponent" WidthRequest="140" SelectedIndexChanged="OnOpponentPicked" />
-                <Button x:Name="WatchButton" Text="Watch" Clicked="OnWatchClicked" />
-                <Picker x:Name="MultiPvPicker" Title="MultiPV" WidthRequest="90" SelectedIndexChanged="OnMultiPvChanged" />
-                <Label x:Name="AutoReplyLabel" Text="Auto reply" VerticalOptions="Center" />
-                <Switch x:Name="AutoReplySwitch" Toggled="OnAutoReplyToggled" />
-                <Button x:Name="EngineMoveButton" Text="Engine move" Clicked="OnEngineMoveClicked" />
-                <Button x:Name="MoveNowButton" Text="Move now" Clicked="OnMoveNowClicked" />
-                <Button x:Name="ConsoleButton" Text="Console" Clicked="OnConsoleClicked" />
-                <Button x:Name="SoundButton" Text="Sound: On" Clicked="OnSoundClicked" />
-                <Picker x:Name="ThemePicker" Title="Theme" WidthRequest="140" SelectedIndexChanged="OnThemePicked" />
+             Title="FastChess GUI"
+             Shell.NavBarIsVisible="False">
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto,Auto" Padding="6,4" RowSpacing="4">
+        <!-- 2-tier top chrome -->
+        <VerticalStackLayout Grid.Row="0" Spacing="4">
+            <HorizontalStackLayout x:Name="PrimaryBar" Spacing="4">
+                <Button x:Name="NewButton" Text="New Game" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnNewClicked" />
+                <Button x:Name="AnalyzeButton" Text="Analyze" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnAnalyzeClicked" />
+                <Button x:Name="TournamentButton" Text="Tournament" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnTournamentClicked" />
+                <Button x:Name="EnginesButton" Text="Engines…" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnEnginesClicked" />
+                <Button x:Name="FlipButton" Text="Flip" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnFlipClicked" />
+                <Button x:Name="ConsoleButton" Text="Console" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnConsoleClicked" />
+                <Button x:Name="SoundButton" Text="Sound: On" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnSoundClicked" />
+                <Label x:Name="ThemeCaption" Text="Theme" FontSize="11" VerticalOptions="Center" Margin="6,0,0,0" />
+                <Picker x:Name="ThemePicker" FontSize="11" WidthRequest="112" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnThemePicked" />
             </HorizontalStackLayout>
-        </ScrollView>
 
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,340" ColumnSpacing="8">
-            <controls:EvalBarView x:Name="EvalBar" WidthRequest="26" />
-            <controls:BoardView x:Name="Board" Grid.Column="1" />
+            <Border x:Name="EngineBar" StrokeThickness="1" Padding="6,2">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="6" />
+                </Border.StrokeShape>
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout Spacing="4">
+                        <Label x:Name="EngineCaption" Text="Engine" FontSize="11" VerticalOptions="Center" />
+                        <Picker x:Name="EnginePicker" FontSize="11" WidthRequest="120" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnEnginePicked" />
+                        <Label x:Name="MultiPvCaption" Text="MultiPV" FontSize="11" VerticalOptions="Center" />
+                        <Picker x:Name="MultiPvPicker" FontSize="11" WidthRequest="72" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnMultiPvChanged" />
+                        <Label x:Name="AutoReplyCaption" Text="Auto reply" FontSize="11" VerticalOptions="Center" />
+                        <Switch x:Name="AutoReplySwitch" VerticalOptions="Center" WidthRequest="54" MinimumWidthRequest="54" Toggled="OnAutoReplyToggled" />
+                        <Button x:Name="EngineMoveButton" Text="Engine move" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" CornerRadius="15" Clicked="OnEngineMoveClicked" />
+                        <Button x:Name="MoveNowButton" Text="Move now" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" CornerRadius="15" Clicked="OnMoveNowClicked" />
+                        <Label x:Name="OpponentCaption" Text="Opponent" FontSize="11" VerticalOptions="Center" />
+                        <Picker x:Name="OpponentPicker" FontSize="11" WidthRequest="110" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnOpponentPicked" />
+                        <Button x:Name="WatchButton" Text="Watch" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" CornerRadius="15" Clicked="OnWatchClicked" />
+                        <Label x:Name="ArrowsCaption" Text="Arrows" FontSize="11" VerticalOptions="Center" />
+                        <Switch x:Name="ArrowsSwitch" IsToggled="True" VerticalOptions="Center" WidthRequest="54" MinimumWidthRequest="54" Toggled="OnArrowsToggled" />
+                    </HorizontalStackLayout>
+                </ScrollView>
+            </Border>
+        </VerticalStackLayout>
 
-            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto,*,Auto" RowSpacing="5">
-                <Label x:Name="EvalLabel" FontSize="22" FontAttributes="Bold" />
-                <Label x:Name="EngineLabel" Grid.Row="1" FontSize="12" />
-                <Border Grid.Row="2" StrokeThickness="1" Padding="6">
-                    <ScrollView>
-                        <Label x:Name="AnalysisLabel" FontFamily="Consolas" FontSize="12" />
-                    </ScrollView>
+        <!-- Eval bar + board column (player bars) + right dock -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,400" ColumnSpacing="8">
+            <controls:EvalBarView x:Name="EvalBar" WidthRequest="44" />
+
+            <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                <Border x:Name="TopPlayerBar" StrokeThickness="1" Padding="8,4">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="8" />
+                    </Border.StrokeShape>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Border x:Name="TopColorBadge" StrokeThickness="1" Padding="6,2" VerticalOptions="Center">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="6" />
+                            </Border.StrokeShape>
+                            <Label x:Name="TopColorLabel" Text="♚" FontSize="14" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
+                            <Label x:Name="TopNameLabel" FontAttributes="Bold" FontSize="13" Text="Black" LineBreakMode="TailTruncation" MaxLines="1" />
+                            <Label x:Name="TopCapturedLabel" FontSize="13" TextColor="Transparent" />
+                        </VerticalStackLayout>
+                        <HorizontalStackLayout Grid.Column="2" Spacing="8" VerticalOptions="Center">
+                            <Label x:Name="TopAdvLabel" FontAttributes="Bold" FontSize="12" VerticalOptions="Center" />
+                            <Border x:Name="TopClockCard" StrokeThickness="2" Padding="8,2">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="6" />
+                                </Border.StrokeShape>
+                                <Label x:Name="TopClockLabel" FontFamily="Consolas" FontSize="16" Text="5:00" />
+                            </Border>
+                        </HorizontalStackLayout>
+                    </Grid>
                 </Border>
 
-                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                    <Label x:Name="GameLabel" Text="Game" FontAttributes="Bold" />
-                    <HorizontalStackLayout Grid.Column="1" Spacing="4">
-                        <Button x:Name="LiveButton" Text="Live" FontSize="11" Padding="6,2" Clicked="OnLiveClicked" />
-                        <Button Text="|◀" FontSize="11" Padding="6,2" Clicked="OnScrubFirst" />
-                        <Button Text="◀" FontSize="11" Padding="6,2" Clicked="OnScrubPrev" />
-                        <Button Text="▶" FontSize="11" Padding="6,2" Clicked="OnScrubNext" />
-                        <Button Text="▶|" FontSize="11" Padding="6,2" Clicked="OnScrubLast" />
-                    </HorizontalStackLayout>
-                </Grid>
+                <controls:BoardView x:Name="Board" Grid.Row="1" />
 
-                <CollectionView Grid.Row="4" x:Name="HistoryList" SelectionMode="Single" SelectionChanged="OnHistorySelected" />
-
-                <Grid Grid.Row="5" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
-                    <HorizontalStackLayout Spacing="6">
-                        <Button x:Name="TakebackButton" Text="Takeback" Clicked="OnTakebackClicked" />
-                        <Button x:Name="ResignButton" Text="Resign" Clicked="OnResignClicked" />
-                        <Button x:Name="OpenPgnButton" Text="Open PGN" Clicked="OnOpenPgnClicked" />
-                        <Button x:Name="SavePgnButton" Text="Save PGN" Clicked="OnSavePgnClicked" />
-                    </HorizontalStackLayout>
-                    <HorizontalStackLayout Grid.Row="1" Spacing="6">
-                        <Button x:Name="CopyFenButton" Text="Copy FEN" Clicked="OnCopyFenClicked" />
-                        <Button x:Name="SetFenButton" Text="Set FEN" Clicked="OnSetFenClicked" />
-                    </HorizontalStackLayout>
-                    <Entry Grid.Row="2" x:Name="FenEntry" Placeholder="Paste a FEN to load a position…" FontSize="12" />
-                </Grid>
+                <Border x:Name="BottomPlayerBar" Grid.Row="2" StrokeThickness="1" Padding="8,4">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="8" />
+                    </Border.StrokeShape>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Border x:Name="BottomColorBadge" StrokeThickness="1" Padding="6,2" VerticalOptions="Center">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="6" />
+                            </Border.StrokeShape>
+                            <Label x:Name="BottomColorLabel" Text="♔" FontSize="14" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
+                            <Label x:Name="BottomNameLabel" FontAttributes="Bold" FontSize="13" Text="White" LineBreakMode="TailTruncation" MaxLines="1" />
+                            <Label x:Name="BottomCapturedLabel" FontSize="13" TextColor="Transparent" />
+                        </VerticalStackLayout>
+                        <HorizontalStackLayout Grid.Column="2" Spacing="8" VerticalOptions="Center">
+                            <Label x:Name="BottomAdvLabel" FontAttributes="Bold" FontSize="12" VerticalOptions="Center" />
+                            <Border x:Name="BottomClockCard" StrokeThickness="2" Padding="8,2">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="6" />
+                                </Border.StrokeShape>
+                                <Label x:Name="BottomClockLabel" FontFamily="Consolas" FontSize="16" Text="5:00" />
+                            </Border>
+                        </HorizontalStackLayout>
+                    </Grid>
+                </Border>
             </Grid>
+
+            <Border Grid.Column="2" x:Name="RightDock" StrokeThickness="1" Padding="8">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="10" />
+                </Border.StrokeShape>
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
+                    <Border x:Name="EngineCard" StrokeThickness="1" Padding="8,6">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="8" />
+                        </Border.StrokeShape>
+                        <VerticalStackLayout Spacing="2">
+                            <Label x:Name="EvalLabel" FontSize="24" FontAttributes="Bold" />
+                            <Label x:Name="EngineLabel" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" />
+                            <ScrollView x:Name="AnalysisScroll" IsVisible="False" HeightRequest="56" Orientation="Vertical">
+                                <Label x:Name="AnalysisLabel" FontFamily="Consolas" FontSize="11" LineBreakMode="WordWrap" />
+                            </ScrollView>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                        <Label x:Name="GameLabel" Text="Game" FontAttributes="Bold" FontSize="13" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                        <HorizontalStackLayout Grid.Column="1" Spacing="3">
+                            <Button x:Name="LiveButton" Text="Live" FontSize="10" HeightRequest="26" MinimumHeightRequest="26" Padding="7,0" CornerRadius="13" Clicked="OnLiveClicked" />
+                            <Button Text="|◀" FontSize="9" HeightRequest="26" MinimumHeightRequest="26" Padding="6,0" CornerRadius="6" Clicked="OnScrubFirst" />
+                            <Button Text="◀" FontSize="9" HeightRequest="26" MinimumHeightRequest="26" Padding="6,0" CornerRadius="6" Clicked="OnScrubPrev" />
+                            <Button Text="▶" FontSize="9" HeightRequest="26" MinimumHeightRequest="26" Padding="6,0" CornerRadius="6" Clicked="OnScrubNext" />
+                            <Button Text="▶|" FontSize="9" HeightRequest="26" MinimumHeightRequest="26" Padding="6,0" CornerRadius="6" Clicked="OnScrubLast" />
+                        </HorizontalStackLayout>
+                    </Grid>
+
+                    <ScrollView Grid.Row="2" x:Name="NotationScroll">
+                        <VerticalStackLayout x:Name="NotationRows" Spacing="1" />
+                    </ScrollView>
+
+                    <VerticalStackLayout Grid.Row="3" Spacing="4">
+                        <HorizontalStackLayout Spacing="4">
+                            <Button x:Name="TakebackButton" Text="Takeback" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnTakebackClicked" />
+                            <Button x:Name="ResignButton" Text="Resign" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnResignClicked" />
+                            <Button x:Name="OpenPgnButton" Text="Open PGN" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnOpenPgnClicked" />
+                            <Button x:Name="SavePgnButton" Text="Save PGN" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnSavePgnClicked" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="4">
+                            <Button x:Name="CopyFenButton" Text="Copy FEN" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnCopyFenClicked" />
+                            <Button x:Name="SetFenButton" Text="Set FEN" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnSetFenClicked" />
+                        </HorizontalStackLayout>
+                        <Entry x:Name="FenEntry" Placeholder="Paste a FEN to load a position…" FontSize="11"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
         </Grid>
 
-        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-            <Label x:Name="WhiteClockLabel" FontFamily="Consolas" FontSize="16" Text="5:00" />
-            <Label x:Name="ScoreLabel" Grid.Column="1" HorizontalOptions="Center" FontAttributes="Bold" FontSize="15" />
-            <Label x:Name="BlackClockLabel" Grid.Column="2" FontFamily="Consolas" FontSize="16" Text="5:00" />
-        </Grid>
-        <Label Grid.Row="3" x:Name="FooterLabel" FontSize="11" />
-        <Border Grid.Row="4" x:Name="ConsoleDock" IsVisible="False" HeightRequest="150" StrokeThickness="1" Padding="6">
+        <!-- Status bar -->
+        <Border Grid.Row="2" x:Name="StatusBar" StrokeThickness="1" Padding="8,3">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="6" />
+            </Border.StrokeShape>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label x:Name="FooterLabel" FontSize="11" LineBreakMode="TailTruncation" />
+                <Label Grid.Column="1" x:Name="RightStatusLabel" Text="fastchess --gui" FontSize="11" />
+            </Grid>
+        </Border>
+
+        <!-- Toggleable raw console dock -->
+        <Border Grid.Row="3" x:Name="ConsoleDock" IsVisible="False" HeightRequest="150" StrokeThickness="1" Padding="6">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="8" />
+            </Border.StrokeShape>
             <ScrollView x:Name="ConsoleScroll">
                 <Label x:Name="ConsoleLabel" FontFamily="Consolas" FontSize="11" />
             </ScrollView>

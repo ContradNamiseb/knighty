@@ -13,6 +13,27 @@ public partial class App : Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		return new Window(new AppShell());
+		var window = new Window(new AppShell()) { Title = "FastChess GUI" };
+		try
+		{
+			// Open at ~92% of the logical display so the board is comfortable on
+			// 150% DPI laptops without exceeding the screen.
+			var info = DeviceDisplay.Current.MainDisplayInfo;
+			var logicalW = info.Width / info.Density;
+			var logicalH = info.Height / info.Density;
+			var width = Math.Clamp(logicalW * 0.92, 900, 1500);
+			var height = Math.Clamp(logicalH * 0.92, 560, 940);
+			window.Width = width;
+			window.Height = height;
+			window.X = Math.Max(0, (logicalW - width) / 2);
+			window.Y = Math.Max(0, (logicalH - height) / 2);
+			window.MinimumWidth = 900;
+			window.MinimumHeight = 540;
+		}
+		catch
+		{
+			// Keep platform default size if display info is unavailable.
+		}
+		return window;
 	}
 }

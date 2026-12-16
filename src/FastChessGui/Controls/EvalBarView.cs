@@ -5,8 +5,9 @@ using SkiaSharp.Views.Maui.Controls;
 
 namespace FastChessGui.Controls;
 
-// Slim vertical eval bar. White share follows the logistic curve
-// 1 / (1 + 10^(-cp/400)); mate for the side to move fills the bar.
+// Slim vertical eval bar, themed with border and top/bottom numeric readouts.
+// Default orientation: White at the bottom (matches board). When the board is
+// flipped, White moves to the top so the bottom always matches the bottom player.
 public class EvalBarView : SKCanvasView
 {
     public static readonly BindableProperty ViewModelProperty =
@@ -24,7 +25,8 @@ public class EvalBarView : SKCanvasView
         if (propertyName == nameof(ViewModel) && ViewModel is not null)
             ViewModel.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(MainViewModel.EvalText))
+                if (e.PropertyName is nameof(MainViewModel.EvalText)
+                    or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Theme))
                     InvalidateSurface();
             };
     }
@@ -33,22 +35,59 @@ public class EvalBarView : SKCanvasView
     {
         base.OnPaintSurface(e);
         var canvas = e.Surface.Canvas;
-        var theme = ViewModel?.Theme;
-        var black = theme is null ? SKColors.Black : SKColor.Parse(theme.EvalBlack);
-        var white = theme is null ? SKColors.White : SKColor.Parse(theme.EvalWhite);
+        var vm = ViewModel;
+        var theme = vm?.Theme;
+        var black = theme is null ? SKColor.Parse("#0b0b10") : SKColor.Parse(theme.EvalBlack);
+        var white = theme is null ? SKColor.Parse("#f4f6ec") : SKColor.Parse(theme.EvalWhite);
         var accent = theme is null ? SKColors.Gold : SKColor.Parse(theme.Accent);
+        var border = theme is null ? SKColors.DimGray : SKColor.Parse(theme.Border);
+        var flipped = vm?.Flipped ?? false;
+        var eval = vm?.EvalText ?? "+0.00";
 
         var w = e.Info.Width;
         var h = e.Info.Height;
         using var fill = new SKPaint { Style = SKPaintStyle.Fill };
         fill.Color = black;
         canvas.DrawRect(0, 0, w, h, fill);
-        var share = WhiteShare(ViewModel?.EvalText);
-        var whiteTop = h * (1 - (float)share);
+
+        var share = (float)WhiteShare(eval);
+        var whiteHeight = h * share;
+        var whiteTop = flipped ? 0 : h - whiteHeight;
         fill.Color = white;
-        canvas.DrawRect(0, whiteTop, w, h - whiteTop, fill);
+        canvas.DrawRect(0, whiteTop, w, whiteHeight, fill);
+
+        // Border + marker at the dividing line (accent).
+        using var borderPaint = new SKPaint
+        {
+            Style = SKPaintStyle.Stroke, StrokeWidth = 2f, Color = border,
+            IsAntialias = true,
+        };
+        canvas.DrawRect(1, 1, w - 2, h - 2, borderPaint);
         using var marker = new SKPaint { Style = SKPaintStyle.Fill, Color = accent };
-        canvas.DrawRect(0, whiteTop - 2, w, 4, marker);
+        canvas.DrawRect(0, (flipped ? h - whiteHeight : whiteTop) - 2, w, 4, marker);
+
+        // Numeric readouts: top from the top player's POV, bottom from bottom's.
+        var topIsWhite = flipped;
+        var bottomIsWhite = !flipped;
+        var topText = topIsWhite ? eval : NegateEval(eval);
+        var bottomText = bottomIsWhite ? eval : NegateEval(eval);
+        using var text = new SKPaint { IsAntialias = true };
+        using var font = new SKFont(SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default, Math.Min(11f, w * 0.27f));
+        var baselineTop = 14f;
+        text.Color = topIsWhite ? black : white;
+        canvas.DrawText(topText, w / 2f, baselineTop, SKTextAlign.Center, font, text);
+        text.Color = bottomIsWhite ? black : white;
+        canvas.DrawText(bottomText, w / 2f, h - 6, SKTextAlign.Center, font, text);
+    }
+
+    static string NegateEval(string eval)
+    {
+        eval = eval.Trim();
+        if (eval.StartsWith('#'))
+            return eval.StartsWith("#-") ? "#" + eval[2..] : "#-" + eval[1..];
+        if (eval.StartsWith('-')) return "+" + eval[1..];
+        if (eval.StartsWith('+')) return "-" + eval[1..];
+        return eval;
     }
 
     internal static double WhiteShare(string? eval)
@@ -58,7 +97,6 @@ public class EvalBarView : SKCanvasView
         eval = eval.Trim();
         if (eval.StartsWith('#'))
         {
-            // #3 (mate for White) fills white; #-2 fills black.
             var mate = eval[1..];
             if (mate.StartsWith('-'))
                 return 0.0;

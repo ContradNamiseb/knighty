@@ -95,7 +95,7 @@ public sealed record EngineInfo(
 public sealed record BestMove(string Engine, string Move, bool Ok, bool Infinite);
 
 public sealed record EngineOptionInfo(
-    string Name, string Type, string Value, string? Min, string? Max, IReadOnlyList<string> Vars);
+    string Name, string Type, string Value, string? Min, string? Max, List<string> Vars);
 
 public sealed record EngineLoadInfo(
     string Engine, string Name, string Author, IReadOnlyList<EngineOptionInfo> Options);

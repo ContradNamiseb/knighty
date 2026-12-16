@@ -46,8 +46,10 @@ public sealed class PieceArt : IDisposable
         using var surface = SKSurface.Create(new SKImageInfo(px, px));
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
-        using var paint = new SKPaint { FilterQuality = SKFilterQuality.High };
-        canvas.DrawBitmap(bitmap, new SKRect(0, 0, px, px), paint);
+        var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var paint = new SKPaint();
+        canvas.DrawImage(image, new SKRect(0, 0, bitmap.Width, bitmap.Height), new SKRect(0, 0, px, px), sampling, paint);
         canvas.Flush();
         return surface.Snapshot();
     }

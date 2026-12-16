@@ -57,16 +57,29 @@ public partial class TournamentPage : ContentPage
         try
         {
             var t = AppState.Themes.Current;
+            var panel = Color.FromArgb(t.Panel);
+            var border = new SolidColorBrush(Color.FromArgb(t.Border));
             BackgroundColor = Color.FromArgb(t.Background);
+            HeaderLabel.TextColor = Color.FromArgb(t.Text);
             StatusLabel.TextColor = Color.FromArgb(t.Muted);
             FooterLabel.TextColor = Color.FromArgb(t.Muted);
             StartButton.BackgroundColor = Color.FromArgb(t.Accent);
             StartButton.TextColor = Color.FromArgb(t.AccentText);
             StopButton.BackgroundColor = Color.FromArgb(t.Card);
             StopButton.TextColor = Color.FromArgb(t.Text);
+            foreach (var card in new[] { EnginesCard, ConfigCard, StandingsCard, ActiveCard })
+            {
+                card.BackgroundColor = panel;
+                card.Stroke = border;
+            }
+            StandingsList.BackgroundColor = panel;
+            ActiveList.BackgroundColor = panel;
         }
         catch { }
     }
+
+    async void OnBackClicked(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync("..");
 
     async void OnBrowseBook(object? sender, EventArgs e)
     {

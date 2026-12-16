@@ -8,7 +8,8 @@ public sealed record EngineRecord(
     string? Args = null,
     string? Dir = null,
     IReadOnlyDictionary<string, string>? Options = null,
-    bool? Compliant = null);
+    bool? Compliant = null,
+    List<EngineOptionInfo>? OptionSchema = null);
 
 // Persisted engine list (engines.json): name, executable path, args, working
 // dir, saved UCI options and last compliance badge. Safe to edit by hand too.

@@ -13,9 +13,13 @@ public sealed class GameState
 {
     readonly Piece?[] squares = new Piece?[64];
     readonly List<string> moves = new();
+    readonly List<PieceKind> whiteCaptured = new();
+    readonly List<PieceKind> blackCaptured = new();
 
     public Side SideToMove { get; private set; } = Side.White;
     public IReadOnlyList<string> Moves => moves;
+    public IReadOnlyList<PieceKind> WhiteCaptured => whiteCaptured;
+    public IReadOnlyList<PieceKind> BlackCaptured => blackCaptured;
 
     public GameState()
     {
@@ -80,6 +84,8 @@ public sealed class GameState
         }
         SideToMove = fields[1] == "b" ? Side.Black : Side.White;
         moves.Clear();
+        whiteCaptured.Clear();
+        blackCaptured.Clear();
     }
 
     // Applies a UCI move (e2e4, e7e8q) without legality checks. Captures and
@@ -92,7 +98,10 @@ public sealed class GameState
         var to = Square(uci.Substring(2, 2));
         var piece = squares[from] ?? throw new InvalidOperationException($"Empty from-square: {uci}");
         var diagonal = (to % 8) != (from % 8);
-        var occupied = squares[to] is not null;        if (uci.Length == 5)
+        PieceKind? captured = null;
+        if (squares[to] is { } victimPiece && victimPiece.Side != piece.Side)
+            captured = victimPiece.Kind;
+        if (uci.Length == 5)
         {
             var kind = char.ToLowerInvariant(uci[4]) switch
             {
@@ -117,11 +126,19 @@ public sealed class GameState
             squares[rookFrom] = null;
         }
         // En passant capture: pawn stepped diagonally onto an empty square.
-        if (piece.Kind == PieceKind.Pawn && diagonal && !occupied)
+        if (piece.Kind == PieceKind.Pawn && diagonal && captured is null)
         {
             var victim = Square(to % 8, from / 8);
-            if (squares[victim] is { Kind: PieceKind.Pawn })
+            if (squares[victim] is { Kind: PieceKind.Pawn, } capturedPawn && capturedPawn.Side != piece.Side)
+            {
+                captured = PieceKind.Pawn;
                 squares[victim] = null;
+            }
+        }
+        if (captured is { } taken)
+        {
+            if (piece.Side == Side.White) whiteCaptured.Add(taken);
+            else blackCaptured.Add(taken);
         }
 
         moves.Add(uci);
