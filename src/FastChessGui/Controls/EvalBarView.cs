@@ -64,7 +64,9 @@ public class EvalBarView : SKCanvasView
         };
         canvas.DrawRect(1, 1, w - 2, h - 2, borderPaint);
         using var marker = new SKPaint { Style = SKPaintStyle.Fill, Color = accent };
-        canvas.DrawRect(0, (flipped ? h - whiteHeight : whiteTop) - 2, w, 4, marker);
+        // flipped: white fills [0, whiteHeight], so the divider is at whiteHeight;
+        // unflipped: white fills [whiteTop, h], so the divider is at whiteTop.
+        canvas.DrawRect(0, (flipped ? whiteHeight : whiteTop) - 2, w, 4, marker);
 
         // Numeric readouts: top from the top player's POV, bottom from bottom's.
         var topIsWhite = flipped;
