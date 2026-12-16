@@ -1,0 +1,88 @@
+name: Release Portable Windows Bundle
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (without leading v, e.g. 0.1.0)"
+        required: true
+        default: "0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  package-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout fastchess-gui
+        uses: actions/checkout@v4
+        with:
+          path: fastchess-gui
+
+      - name: Checkout fastchess fork (feature/gui-integration)
+        uses: actions/checkout@v4
+        with:
+          repository: ContradNamiseb/fastchess
+          ref: feature/gui-integration
+          path: fastchess
+
+      - name: Setup MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build fastchess.exe (CMake + Ninja)
+        shell: pwsh
+        run: |
+          cmake -S fastchess -B fastchess/build-win -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build fastchess/build-win --target fastchess
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install MAUI Windows workload
+        run: dotnet workload install maui-windows
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ inputs.version }}"
+          } else {
+            $v = "${{ github.ref_name }}".TrimStart('v')
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Package portable Windows bundle
+        shell: pwsh
+        run: |
+          .\fastchess-gui\scripts\package-win.ps1 `
+            -Version "${{ steps.ver.outputs.version }}" `
+            -FastChessExe (Resolve-Path fastchess/build-win/fastchess.exe).Path
+
+      - name: Upload portable archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FastChessGui-win-x64-v${{ steps.ver.outputs.version }}
+          path: |
+            fastchess-gui/dist/FastChessGui-win-x64-v*.zip
+            fastchess-gui/dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $zip = (Resolve-Path fastchess-gui/dist/FastChessGui-win-x64-v*.zip).Path
+          $sums = (Resolve-Path fastchess-gui/dist/SHA256SUMS.txt).Path
+          gh release create $tag $zip $sums `
+            --repo "${{ github.repository }}" `
+            --title "FastChess GUI $tag" `
+            --generate-notes

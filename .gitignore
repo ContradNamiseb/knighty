@@ -4,6 +4,7 @@ obj/
 *.user
 TestResults/
 publish/
+dist/
 *.nupkg
 
 Themes/

@@ -19,7 +19,7 @@ public partial class App : Application
 			TitleBar = new TitleBar
 			{
 				Title = "FastChess GUI",
-				Icon = ImageSource.FromFile(Path.Combine(AppContext.BaseDirectory, "appicon.png")),
+				Icon = ImageSource.FromFile(Path.Combine(AppContext.BaseDirectory, "windowicon.png")),
 				BackgroundColor = Color.FromArgb("#060612"),
 				ForegroundColor = Color.FromArgb("#dfe4f0"),
 			},
@@ -34,7 +34,9 @@ public partial class App : Application
 				if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window nativeWindow &&
 				    nativeWindow.AppWindow is { } appWindow)
 				{
-					var iconPath = Path.Combine(AppContext.BaseDirectory, "appicon.ico");
+					var iconPath = Path.Combine(AppContext.BaseDirectory, "windowicon.ico");
+					if (!File.Exists(iconPath))
+						iconPath = Path.Combine(AppContext.BaseDirectory, "appicon.ico");
 					if (File.Exists(iconPath))
 						appWindow.SetIcon(iconPath);
 				}

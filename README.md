@@ -16,10 +16,10 @@
 
 ## Features
 
-- **Board & Analysis:** SkiaSharp board with Cburnett pieces, drag-and-drop & click-to-move, legal-move dots/capture rings, MultiPV analysis lines in SAN, primary/secondary PV arrows, White-POV eval bar, player bars with captured pieces/material advantage, and clickable 2-column SAN notation with ply scrubbing (`F` flip, `←`/`→`/`Home`/`End` scrub).
+- **Board & Analysis:** SkiaSharp board with Cburnett pieces, drag-and-drop & click-to-move, legal-move dots/capture rings, MultiPV analysis lines in SAN, primary/secondary PV arrows, White-POV eval bar, interactive click-to-scrub eval-over-plies graph, player bars with captured pieces/material advantage, and clickable 2-column SAN notation with ply scrubbing (`F` flip, `←`/`→`/`Home`/`End` scrub).
 - **Play & Watch:** Human vs. Engine (Play as White, Black, or Random) and Engine vs. Engine watch with real UCI time controls (`wtime`/`btime`/`winc`/`binc`, `movetime`, `nodes`), increment, and flagging.
 - **Engine Manager:** Persistent engine registry with `fastchess --gui` option discovery, searchable typed UCI option controls (`check`, `spin`, `combo`, `string`), and full `fastchess --compliance` testing.
-- **Live Tournament Manager:** Configure Round-Robin or Gauntlet matches, opening books (EPD/PGN), draw/resign adjudication, SPRT, PGN output, and config save/resume — with an embedded live board, player clocks, SAN moves, active-game switcher, and live Elo/SPRT standings.
+- **Live Tournament Manager:** Configure Round-Robin or Gauntlet matches, opening books (EPD/PGN), draw/resign adjudication, SPRT, PGN output, and config save/resume — with an embedded live board, player clocks, SAN moves, active-game switcher, live eval graph, visual SPRT LLR bar, Standings/Crosstable toggle, and **Open in Analysis** handoff to the main board.
 - **Multi-Game PGN & Themes:** Open multi-game tournament PGNs via the built-in game picker, inspect raw NDJSON traffic in the toggleable Console dock, and switch between 6 JSON themes (Neon Lime, Light Cream, Ultraviolet, Copper Steel, Gold Charcoal, Green Gold).
 
 ---
@@ -64,6 +64,13 @@ Place `fastchess.exe` next to `FastChessGui.exe` or set `FASTCHESS_PATH`:
 $env:FASTCHESS_PATH = "C:\path\to\fastchess\build-win\fastchess.exe"
 .\src\FastChessGui\bin\Debug\net10.0-windows10.0.19041.0\win-x64\FastChessGui.exe
 ```
+
+### 3. Build a standalone portable ZIP
+Bundles a self-contained Windows Release `FastChessGui.exe` with `fastchess.exe` right beside it (zero setup or `FASTCHESS_PATH` required):
+```powershell
+.\scripts\package-win.ps1 -Version 0.1.0
+```
+Output: `dist/FastChessGui-win-x64-v0.1.0.zip` + `dist/SHA256SUMS.txt`.
 
 ---
 

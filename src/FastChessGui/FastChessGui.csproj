@@ -4,6 +4,7 @@
 		<TargetFrameworks>net10.0-android</TargetFrameworks>
 		<TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
 		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+		<TargetFrameworks Condition="'$(WindowsOnly)' == 'true'">net10.0-windows10.0.19041.0</TargetFrameworks>
 
 		<!-- Note for MacCatalyst:
 		The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
@@ -58,8 +59,8 @@
 		<MauiSplashScreen Include="Resources\AppIcon\appicon.png" Color="#060612" BaseSize="128,128" />
 
 		<!-- Windows window icon copied next to the exe for AppWindow.SetIcon / TitleBar.Icon -->
-		<None Include="Resources\AppIcon\appicon.ico" Link="appicon.ico" CopyToOutputDirectory="PreserveNewest" />
-		<None Include="Resources\AppIcon\appicon.png" Link="appicon.png" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="Resources\AppIcon\appicon.ico" Link="windowicon.ico" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="Resources\AppIcon\appicon.png" Link="windowicon.png" CopyToOutputDirectory="PreserveNewest" />
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
