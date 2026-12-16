@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using FastChessGui.Models;
@@ -14,9 +15,17 @@ public partial class TournamentPage : ContentPage
     readonly EngineRegistry registry = AppState.Registry;
     readonly ObservableCollection<string> standings = new();
     readonly Dictionary<int, TournamentGameState> games = new();
+    readonly Dictionary<int, Button> gameButtons = new();
+    readonly ConcurrentQueue<(long Gen, FastChessEvent Ev)> eventQueue = new();
     readonly MainViewModel watchVm = new(AppState.Themes);
+    readonly NotationRowPool watchNotationPool;
+    readonly Label emptyGamesLabel;
     FastChessRunner? runner;
+    long runGeneration;
+    int drainScheduled;
     bool running;
+    bool themeSubscribed;
+    bool windowHooked;
     int gamesPlayed;
     int totalGames;
     int? watchedGameId;
@@ -37,15 +46,48 @@ public partial class TournamentPage : ContentPage
         WatchEvalBar.ViewModel = watchVm;
         WatchEvalGraph.ViewModel = watchVm;
         WatchEvalGraph.PlySelected += OnWatchGraphPlySelected;
-        watchVm.PropertyChanged += (_, e) => SyncWatchLabel(e.PropertyName);
-        AppState.Themes.Changed += (_, _) => ApplyTheme();
+        watchVm.PropertyChanged += OnWatchVmPropertyChanged;
+        watchNotationPool = new NotationRowPool(WatchNotationRows, OnWatchNotationCellClicked,
+            "No game selected yet.", numColWidth: 28, fontSize: 11, rowHeight: 22);
+        emptyGamesLabel = new Label
+        {
+            Text = "No games yet.",
+            FontSize = 11,
+            Padding = new Thickness(2, 3),
+        };
+        GamesList.Children.Add(emptyGamesLabel);
         ResetWatchView();
         ApplyTheme();
+    }
+
+    void OnThemeChanged(object? sender, Theme e) => ApplyTheme();
+    void OnWatchVmPropertyChanged(object? sender, PropertyChangedEventArgs e) => SyncWatchLabel(e.PropertyName);
+
+    void OnWindowDestroying(object? sender, EventArgs e)
+    {
+        Interlocked.Increment(ref runGeneration);
+        eventQueue.Clear();
+        if (runner is { } r)
+        {
+            runner = null;
+            try { r.DisposeAsync().AsTask().Wait(2000); } catch { }
+        }
+        running = false;
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (!themeSubscribed)
+        {
+            AppState.Themes.Changed += OnThemeChanged;
+            themeSubscribed = true;
+        }
+        if (!windowHooked && Window is not null)
+        {
+            Window.Destroying += OnWindowDestroying;
+            windowHooked = true;
+        }
         registry.Reload();
         EngineList.ItemsSource = registry.Engines.ToList();
         ApplyTheme();
@@ -56,8 +98,19 @@ public partial class TournamentPage : ContentPage
     protected override async void OnDisappearing()
     {
         base.OnDisappearing();
-        if (running)
+        if (themeSubscribed)
+        {
+            AppState.Themes.Changed -= OnThemeChanged;
+            themeSubscribed = false;
+        }
+        if (windowHooked && Window is not null)
+        {
+            Window.Destroying -= OnWindowDestroying;
+            windowHooked = false;
+        }
+        if (running || runner is not null)
             await StopRunnerAsync("Stopped (left tournament page).");
+        eventQueue.Clear();
     }
 
     void ApplyTheme()
@@ -120,7 +173,8 @@ public partial class TournamentPage : ContentPage
             SprtBar.InvalidateSurface();
             SyncWatchTheme();
             ApplyStandingsMode();
-            RefreshCrosstable();
+            if (showCrosstable)
+                RefreshCrosstable();
             WatchBoard.InvalidateSurface();
             WatchEvalBar.InvalidateSurface();
             WatchEvalGraph.InvalidateSurface();
@@ -279,13 +333,19 @@ public partial class TournamentPage : ContentPage
             StatusLabel.Text = ex.Message;
             return;
         }
+        var gen = Interlocked.Increment(ref runGeneration);
+        eventQueue.Clear();
         runner = new FastChessRunner();
-        runner.EventReceived += (_, ev) => MainThread.BeginInvokeOnMainThread(() => HandleEvent(ev));
-        runner.ErrorReceived += (_, line) => MainThread.BeginInvokeOnMainThread(() =>
+        runner.EventReceived += (_, ev) => EnqueueEvent(gen, ev);
+        runner.ErrorReceived += (_, line) =>
         {
-            if (line.Contains("error", StringComparison.OrdinalIgnoreCase))
-                StatusLabel.Text = line;
-        });
+            if (gen == Volatile.Read(ref runGeneration) && line.Contains("error", StringComparison.OrdinalIgnoreCase))
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (gen == Volatile.Read(ref runGeneration))
+                        StatusLabel.Text = line;
+                });
+        };
         try
         {
             await runner.StartAsync(fastchess, args);
@@ -297,7 +357,8 @@ public partial class TournamentPage : ContentPage
             SprtBar.Status = null;
             SprtBar.IsVisible = false;
             SprtBar.InvalidateSurface();
-            RefreshCrosstable();
+            if (showCrosstable)
+                RefreshCrosstable();
             gamesPlayed = 0;
             totalGames = 0;
             ResetWatchView();
@@ -334,20 +395,87 @@ public partial class TournamentPage : ContentPage
 
     async void OnStop(object? sender, EventArgs e) => await StopRunnerAsync("Stopped.");
 
+    void EnqueueEvent(long gen, FastChessEvent ev)
+    {
+        if (gen != Volatile.Read(ref runGeneration))
+            return;
+        eventQueue.Enqueue((gen, ev));
+        if (Interlocked.Exchange(ref drainScheduled, 1) == 0)
+            MainThread.BeginInvokeOnMainThread(DrainEvents);
+    }
+
+    void DrainEvents()
+    {
+        try
+        {
+            var currentGen = Volatile.Read(ref runGeneration);
+            // Coalesce bursty thinking updates per game within this batch so the
+            // UI repaints once per frame instead of falling behind fastchess.
+            var batch = new List<FastChessEvent>(32);
+            Dictionary<int, int>? lastThinkingIndex = null;
+            while (eventQueue.TryDequeue(out var item))
+            {
+                if (item.Gen != currentGen)
+                    continue;
+                if (item.Ev is ThinkingUpdate tu)
+                {
+                    lastThinkingIndex ??= new Dictionary<int, int>();
+                    if (lastThinkingIndex.TryGetValue(tu.Game, out var idx))
+                        batch[idx] = tu;
+                    else
+                    {
+                        lastThinkingIndex[tu.Game] = batch.Count;
+                        batch.Add(tu);
+                    }
+                }
+                else
+                {
+                    batch.Add(item.Ev);
+                }
+            }
+            if (batch.Count == 0)
+                return;
+            var boardDirty = false;
+            var infoDirty = false;
+            var gamesDirty = false;
+            foreach (var ev in batch)
+                HandleEvent(ev, ref boardDirty, ref infoDirty, ref gamesDirty);
+
+            if (boardDirty)
+                SyncWatchBoard();
+            else if (infoDirty && watchedGameId is int wid && games.TryGetValue(wid, out var wg))
+                SyncWatchInfo(wg);
+            if (gamesDirty)
+                RefreshGamesList();
+        }
+        finally
+        {
+            Interlocked.Exchange(ref drainScheduled, 0);
+            if (!eventQueue.IsEmpty && Interlocked.Exchange(ref drainScheduled, 1) == 0)
+                MainThread.BeginInvokeOnMainThread(DrainEvents);
+        }
+    }
+
     async Task StopRunnerAsync(string message)
     {
-        if (runner is not null)
-        {
-            try { await runner.DisposeAsync(); } catch { }
-            runner = null;
-        }
+        // Bump generation + drop queued events BEFORE disposing so no stale
+        // queued updates keep allocating UI work after Stop / Abort.
+        Interlocked.Increment(ref runGeneration);
+        eventQueue.Clear();
+        var old = runner;
+        runner = null;
         running = false;
         StartButton.IsEnabled = true;
         StopButton.IsEnabled = false;
         StatusLabel.Text = message;
+        if (old is not null)
+        {
+            try { await old.DisposeAsync(); } catch { }
+        }
+        eventQueue.Clear();
     }
 
-    void HandleEvent(FastChessEvent ev)
+    void HandleEvent(FastChessEvent ev, ref bool boardDirty, ref bool infoDirty, ref bool gamesDirty)
     {
         switch (ev)
         {
@@ -363,9 +491,9 @@ public partial class TournamentPage : ContentPage
                 {
                     watchedGameId = g.Game;
                     watchPly = null;
-                    SyncWatchBoard();
+                    boardDirty = true;
                 }
-                RefreshGamesList();
+                gamesDirty = true;
                 break;
             case MoveMade m:
                 if (games.TryGetValue(m.Game, out var moved))
@@ -374,9 +502,9 @@ public partial class TournamentPage : ContentPage
                     if (watchedGameId == m.Game)
                     {
                         watchPly = null;
-                        SyncWatchBoard();
+                        boardDirty = true;
                     }
-                    RefreshGamesList();
+                    gamesDirty = true;
                 }
                 break;
             case ThinkingUpdate t:
@@ -384,7 +512,7 @@ public partial class TournamentPage : ContentPage
                 {
                     thinking.ApplyThinking(t);
                     if (watchedGameId == t.Game)
-                        SyncWatchInfo(thinking);
+                        infoDirty = true;
                 }
                 break;
             case GameFinished f:
@@ -393,9 +521,9 @@ public partial class TournamentPage : ContentPage
                 if (watchedGameId == f.Game)
                 {
                     watchPly = null;
-                    SyncWatchBoard();
+                    boardDirty = true;
                 }
-                RefreshGamesList();
+                gamesDirty = true;
                 break;
             case GameAborted a:
                 if (games.TryGetValue(a.Game, out var aborted))
@@ -403,9 +531,9 @@ public partial class TournamentPage : ContentPage
                 if (watchedGameId == a.Game)
                 {
                     watchPly = null;
-                    SyncWatchBoard();
+                    boardDirty = true;
                 }
-                RefreshGamesList();
+                gamesDirty = true;
                 break;
             case StandingsUpdate st:
                 gamesPlayed = st.GamesPlayed;
@@ -415,6 +543,8 @@ public partial class TournamentPage : ContentPage
                 SprtBar.IsVisible = st.SprtEnabled && st.Sprt is not null;
                 SprtBar.Theme = AppState.Themes.Current;
                 SprtBar.InvalidateSurface();
+                if (showCrosstable)
+                    if (showCrosstable)
                 RefreshCrosstable();
                 standings.Clear();
                 var ordered = st.Engines.OrderByDescending(e => e.Score).ThenByDescending(e => e.Elo).ToList();
@@ -437,9 +567,22 @@ public partial class TournamentPage : ContentPage
 
     // --- live watch board ----------------------------------------------------
 
+    void ClearGameButtons()
+    {
+        foreach (var btn in gameButtons.Values)
+        {
+            btn.Clicked -= OnGameRowClicked;
+            UiHelpers.DisconnectSubtree(btn);
+            GamesList.Children.Remove(btn);
+        }
+        gameButtons.Clear();
+        emptyGamesLabel.IsVisible = true;
+    }
+
     void ResetWatchView()
     {
         games.Clear();
+        ClearGameButtons();
         watchedGameId = null;
         autoFollow = true;
         watchPly = null;
@@ -544,8 +687,6 @@ public partial class TournamentPage : ContentPage
         if (watchedGameId != g.GameId)
             return;
         watchVm.ApplyWatchInfo(g.LastEngine, g.LastScore, g.Depth, g.Nodes, g.LastPv);
-        WatchBoard.InvalidateSurface();
-        WatchEvalBar.InvalidateSurface();
     }
 
     void UpdateWatchBars(TournamentGameState? g)
@@ -638,74 +779,19 @@ public partial class TournamentPage : ContentPage
     void RefreshWatchNotation(TournamentGameState? g)
     {
         var t = AppState.Themes.Current;
-        WatchNotationRows.Children.Clear();
-        if (g is null || g.Moves.Count == 0)
-        {
-            WatchNotationRows.Children.Add(new Label
-            {
-                Text = g is null ? "No game selected yet." : "No moves yet.",
-                FontSize = 11,
-                TextColor = Color.FromArgb(t.Muted),
-                Padding = new Thickness(2, 4),
-            });
-            return;
-        }
-        var rows = MovePairRow.Build(g.StartFen, g.ToBoardState().History);
-        var activePly = watchPly ?? g.Moves.Count;
-        foreach (var row in rows)
-        {
-            var grid = new Grid
-            {
-                ColumnDefinitions =
-                {
-                    new ColumnDefinition(new GridLength(28)),
-                    new ColumnDefinition(GridLength.Star),
-                    new ColumnDefinition(GridLength.Star),
-                },
-                ColumnSpacing = 2,
-            };
-            grid.Add(new Label
-            {
-                Text = $"{row.MoveNumber}.",
-                FontSize = 11,
-                TextColor = Color.FromArgb(t.Muted),
-                VerticalOptions = LayoutOptions.Center,
-                HorizontalTextAlignment = TextAlignment.End,
-                Padding = new Thickness(0, 0, 2, 0),
-            }, 0);
-            grid.Add(NotationCell(row.WhiteSan, row.WhitePly, activePly, t), 1);
-            grid.Add(NotationCell(row.BlackSan, row.BlackPly, activePly, t), 2);
-            WatchNotationRows.Children.Add(grid);
-        }
-        if (watchPly is null)
+        var emptyText = g is null ? "No game selected yet." : "No moves yet.";
+        var rows = g is null || g.Moves.Count == 0
+            ? Array.Empty<MovePairRow>()
+            : MovePairRow.Build(g.StartFen, g.ToBoardState().History);
+        var activePly = g is null ? 0 : (watchPly ?? g.Moves.Count);
+        watchNotationPool.Sync(rows, activePly, t, emptyText);
+        if (g is not null && g.Moves.Count > 0 && watchPly is null)
         {
             Dispatcher.Dispatch(async () =>
             {
                 try { await WatchNotationScroll.ScrollToAsync(0, WatchNotationScroll.ContentSize.Height, false); } catch { }
             });
         }
-    }
-
-    View NotationCell(string? san, int? ply, int lastPly, Theme t)
-    {
-        if (san is null || ply is null)
-            return new BoxView { Color = Colors.Transparent, HeightRequest = 22 };
-        var active = ply.Value == lastPly;
-        var btn = new Button
-        {
-            Text = san,
-            FontSize = 11,
-            Padding = new Thickness(2, 0),
-            HeightRequest = 22,
-            MinimumHeightRequest = 22,
-            CornerRadius = 4,
-            BorderWidth = 0,
-            BackgroundColor = Color.FromArgb(active ? t.Accent : t.Card),
-            TextColor = Color.FromArgb(active ? t.AccentText : t.Text),
-            CommandParameter = ply.Value,
-        };
-        btn.Clicked += OnWatchNotationCellClicked;
-        return btn;
     }
 
     void OnWatchNotationCellClicked(object? sender, EventArgs e)
@@ -717,40 +803,43 @@ public partial class TournamentPage : ContentPage
     void RefreshGamesList()
     {
         var t = AppState.Themes.Current;
-        GamesList.Children.Clear();
+        var muted = Color.FromArgb(t.Muted);
+        var card = Color.FromArgb(t.Card);
+        var text = Color.FromArgb(t.Text);
+        var accent = Color.FromArgb(t.Accent);
+        var accentText = Color.FromArgb(t.AccentText);
+
+        emptyGamesLabel.TextColor = muted;
+        emptyGamesLabel.IsVisible = games.Count == 0;
         if (games.Count == 0)
-        {
-            GamesList.Children.Add(new Label
-            {
-                Text = "No games yet.",
-                FontSize = 11,
-                TextColor = Color.FromArgb(t.Muted),
-                Padding = new Thickness(2, 3),
-            });
             return;
-        }
+
         foreach (var g in games.Values.OrderBy(g => g.GameId))
         {
             var selected = watchedGameId == g.GameId;
-            var text = g.Finished
+            var label = g.Finished
                 ? $"#{g.GameId} {g.White} vs {g.Black} · {g.Moves.Count} plies · {g.Result}"
                 : $"● #{g.GameId} {g.White} vs {g.Black} · live ply {g.Moves.Count}";
-            var btn = new Button
+            if (!gameButtons.TryGetValue(g.GameId, out var btn))
             {
-                Text = text,
-                FontSize = 11,
-                HeightRequest = 28,
-                MinimumHeightRequest = 28,
-                Padding = new Thickness(8, 0),
-                CornerRadius = 6,
-                HorizontalOptions = LayoutOptions.Fill,
-                LineBreakMode = LineBreakMode.TailTruncation,
-                CommandParameter = g.GameId,
-                BackgroundColor = selected ? Color.FromArgb(t.Accent) : Color.FromArgb(t.Card),
-                TextColor = selected ? Color.FromArgb(t.AccentText) : g.Finished ? Color.FromArgb(t.Muted) : Color.FromArgb(t.Text),
-            };
-            btn.Clicked += OnGameRowClicked;
-            GamesList.Children.Add(btn);
+                btn = new Button
+                {
+                    FontSize = 11,
+                    HeightRequest = 28,
+                    MinimumHeightRequest = 28,
+                    Padding = new Thickness(8, 0),
+                    CornerRadius = 6,
+                    HorizontalOptions = LayoutOptions.Fill,
+                    LineBreakMode = LineBreakMode.TailTruncation,
+                    CommandParameter = g.GameId,
+                };
+                btn.Clicked += OnGameRowClicked;
+                gameButtons[g.GameId] = btn;
+                GamesList.Children.Add(btn);
+            }
+            if (btn.Text != label) btn.Text = label;
+            btn.BackgroundColor = selected ? accent : card;
+            btn.TextColor = selected ? accentText : g.Finished ? muted : text;
         }
     }
 
@@ -765,6 +854,7 @@ public partial class TournamentPage : ContentPage
     void OnShowCrosstableClicked(object? sender, EventArgs e)
     {
         showCrosstable = true;
+        RefreshCrosstable();
         ApplyStandingsMode();
     }
 
@@ -793,7 +883,7 @@ public partial class TournamentPage : ContentPage
         var text = Color.FromArgb(t.Text);
         var muted = Color.FromArgb(t.Muted);
         var accent = Color.FromArgb(t.Accent);
-        CrosstableHost.Children.Clear();
+        UiHelpers.DisconnectAndClear(CrosstableHost);
         if (latestStandings is null)
         {
             CrosstableHost.Children.Add(new Label

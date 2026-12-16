@@ -58,10 +58,16 @@ public sealed class FastChessRunner : IAsyncDisposable
         try
         {
             if (!process.HasExited)
+            {
                 process.Kill(entireProcessTree: true);
+                process.WaitForExit(2000);
+            }
         }
         catch { }
         try { readerCts?.Cancel(); } catch { }
+        try { process.StandardInput.Close(); } catch { }
+        try { process.StandardOutput.Close(); } catch { }
+        try { process.StandardError.Close(); } catch { }
         if (readerTask is not null)
             try { await readerTask.ConfigureAwait(false); } catch { }
         if (errorTask is not null)

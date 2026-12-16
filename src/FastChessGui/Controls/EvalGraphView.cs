@@ -11,8 +11,11 @@ namespace FastChessGui.Controls;
 // click-to-scrub (fires PlySelected with the nearest ply 0..N).
 public class EvalGraphView : SKCanvasView
 {
+    static readonly SKTypeface ConsolasFace = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
+
     public static readonly BindableProperty ViewModelProperty =
-        BindableProperty.Create(nameof(ViewModel), typeof(MainViewModel), typeof(EvalGraphView));
+        BindableProperty.Create(nameof(ViewModel), typeof(MainViewModel), typeof(EvalGraphView),
+            propertyChanged: OnViewModelChanged);
 
     public MainViewModel? ViewModel
     {
@@ -27,17 +30,28 @@ public class EvalGraphView : SKCanvasView
         EnableTouchEvents = true;
     }
 
-    protected override void OnPropertyChanged(string? propertyName = null)
+    static void OnViewModelChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
-        base.OnPropertyChanged(propertyName);
-        if (propertyName == nameof(ViewModel) && ViewModel is not null)
-            ViewModel.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName is nameof(MainViewModel.EvalPoints) or nameof(MainViewModel.PlyEvals)
-                    or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.Theme)
-                    or nameof(MainViewModel.State) or nameof(MainViewModel.BoardState))
-                    InvalidateSurface();
-            };
+        var view = (EvalGraphView)bindable;
+        if (oldValue is MainViewModel oldVm)
+            oldVm.PropertyChanged -= view.OnVmPropertyChanged;
+        if (newValue is MainViewModel newVm)
+            newVm.PropertyChanged += view.OnVmPropertyChanged;
+    }
+
+    void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.EvalPoints)
+            or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.Theme)
+            or nameof(MainViewModel.BoardState))
+            InvalidateSurface();
+    }
+
+    protected override void OnHandlerChanging(HandlerChangingEventArgs args)
+    {
+        base.OnHandlerChanging(args);
+        if (args.NewHandler is null && ViewModel is { } vm)
+            vm.PropertyChanged -= OnVmPropertyChanged;
     }
 
     protected override void OnTouch(SKTouchEventArgs e)
@@ -105,7 +119,7 @@ public class EvalGraphView : SKCanvasView
         var points = vm?.EvalPoints ?? Array.Empty<EvalPoint>();
         if (points.Count < 2)
         {
-            using var emptyFont = new SKFont(SKTypeface.FromFamilyName("Consolas"), Math.Clamp(h * 0.18f, 9f, 12f));
+            using var emptyFont = new SKFont(ConsolasFace, Math.Clamp(h * 0.18f, 9f, 12f));
             using var emptyPaint = new SKPaint { Color = muted, IsAntialias = true };
             canvas.DrawText("No eval data yet", w / 2f, h / 2f + emptyFont.Size * 0.35f,
                 SKTextAlign.Center, emptyFont, emptyPaint);
@@ -162,7 +176,7 @@ public class EvalGraphView : SKCanvasView
 
         // Current eval tooltip near the marker.
         var tip = points[vp].Tooltip;
-        using var tipFont = new SKFont(SKTypeface.FromFamilyName("Consolas"), Math.Clamp(h * 0.19f, 9f, 12f));
+        using var tipFont = new SKFont(ConsolasFace, Math.Clamp(h * 0.19f, 9f, 12f));
         using var tipPaint = new SKPaint { Color = accent, IsAntialias = true };
         var tipWidth = tip.Length * tipFont.Size * 0.62f;
         var tipX = Math.Clamp(mx + 5f, padX, Math.Max(padX, w - tipWidth - 4f));

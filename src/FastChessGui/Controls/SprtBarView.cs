@@ -10,6 +10,8 @@ namespace FastChessGui.Controls;
 // zero toward the current LLR, and a crisp LLR / bounds / result label.
 public class SprtBarView : SKCanvasView
 {
+    static readonly SKTypeface ConsolasFace = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
+
     public SprtStatus? Status { get; set; }
     public Theme? Theme { get; set; }
 
@@ -44,7 +46,7 @@ public class SprtBarView : SKCanvasView
         if (status is null)
             return;
 
-        using var font = new SKFont(SKTypeface.FromFamilyName("Consolas"), Math.Clamp(h * 0.25f, 9.5f, 12f));
+        using var font = new SKFont(ConsolasFace, Math.Clamp(h * 0.25f, 9.5f, 12f));
         using var textPaint = new SKPaint { Color = text, IsAntialias = true };
         var sign = status.Llr >= 0 ? "+" : string.Empty;
         var label = $"SPRT LLR {sign}{status.Llr:0.00} [{status.LowerBound:+0.00;-0.00}, {status.UpperBound:+0.00;-0.00}] · {status.Result}";

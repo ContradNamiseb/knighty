@@ -15,6 +15,13 @@ public sealed class PieceArt : IDisposable
         var cacheKey = (Name: Key(piece), Px: px);
         if (cache.TryGetValue(cacheKey, out var img))
             return img;
+        // Keep cache bounded when the user drags/resizes the window across many sizes.
+        if (cache.Count >= 48)
+        {
+            foreach (var old in cache.Values)
+                old.Dispose();
+            cache.Clear();
+        }
         img = Render(cacheKey.Name, px);
         cache[cacheKey] = img;
         return img;

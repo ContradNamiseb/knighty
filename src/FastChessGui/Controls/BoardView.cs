@@ -13,8 +13,11 @@ namespace FastChessGui.Controls;
 // click-to-move and live drag preview. Orientation only changes via VM.Flip().
 public class BoardView : SKCanvasView
 {
+    static readonly SKTypeface SymbolFace = SKTypeface.FromFamilyName("Segoe UI Symbol") ?? SKTypeface.Default;
+
     public static readonly BindableProperty ViewModelProperty =
-        BindableProperty.Create(nameof(ViewModel), typeof(MainViewModel), typeof(BoardView));
+        BindableProperty.Create(nameof(ViewModel), typeof(MainViewModel), typeof(BoardView),
+            propertyChanged: OnViewModelChanged);
 
     public MainViewModel? ViewModel
     {
@@ -25,7 +28,7 @@ public class BoardView : SKCanvasView
     public event Action<string>? SquareTapped;
     public event Action<string, string>? MoveDropped;
 
-    readonly PieceArt art = new();
+    PieceArt? art = new();
     string? pressSquare;
     SKPoint pressPoint;
     bool dragging;
@@ -57,19 +60,37 @@ public class BoardView : SKCanvasView
         }
     }
 
-    protected override void OnPropertyChanged(string? propertyName = null)
+    static void OnViewModelChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
-        base.OnPropertyChanged(propertyName);
-        if (propertyName == nameof(ViewModel) && ViewModel is not null)
-            ViewModel.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName is nameof(MainViewModel.State) or nameof(MainViewModel.Theme)
-                    or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Selected)
-                    or nameof(MainViewModel.LegalMoves) or nameof(MainViewModel.InCheck)
-                    or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.BoardState)
-                    or nameof(MainViewModel.Arrows))
-                    InvalidateSurface();
-            };
+        var view = (BoardView)bindable;
+        if (oldValue is MainViewModel oldVm)
+            oldVm.PropertyChanged -= view.OnVmPropertyChanged;
+        if (newValue is MainViewModel newVm)
+            newVm.PropertyChanged += view.OnVmPropertyChanged;
+    }
+
+    void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.State) or nameof(MainViewModel.Theme)
+            or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Selected)
+            or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.Arrows))
+            InvalidateSurface();
+    }
+
+    protected override void OnHandlerChanging(HandlerChangingEventArgs args)
+    {
+        base.OnHandlerChanging(args);
+        if (args.NewHandler is null)
+        {
+            if (ViewModel is { } vm)
+                vm.PropertyChanged -= OnVmPropertyChanged;
+            art?.Dispose();
+            art = null;
+        }
+        else if (art is null)
+        {
+            art = new PieceArt();
+        }
     }
 
     protected override void OnTouch(SKTouchEventArgs e)
@@ -257,6 +278,7 @@ public class BoardView : SKCanvasView
         // Pieces (skip the origin square while a drag is in flight).
         if (vm is not null)
         {
+            art ??= new PieceArt();
             var dragOrigin = dragging ? dragSquare : null;
             for (var i = 0; i < 64; i++)
             {
@@ -312,6 +334,7 @@ public class BoardView : SKCanvasView
             var piece = vm.State[dragIdx % 8, dragIdx / 8];
             if (piece is not null)
             {
+                art ??= new PieceArt();
                 var size = g.Sq * 1.12f;
                 using var shadow = new SKPaint { Color = SKColors.Black.WithAlpha(90), Style = SKPaintStyle.Fill, IsAntialias = true };
                 canvas.DrawCircle(dragPoint.X + size * 0.06f, dragPoint.Y + size * 0.12f, size * 0.46f, shadow);
@@ -381,8 +404,7 @@ public class BoardView : SKCanvasView
 
     static void DrawGlyph(SKCanvas canvas, Piece piece, float cx, float cy, float sq)
     {
-        var face = SKTypeface.FromFamilyName("Segoe UI Symbol") ?? SKTypeface.Default;
-        using var font = new SKFont(face, sq * 0.74f);
+        using var font = new SKFont(SymbolFace, sq * 0.74f);
         using var glyph = new SKPaint { IsAntialias = true };
         using var edge = new SKPaint
         {

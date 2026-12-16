@@ -10,8 +10,11 @@ namespace FastChessGui.Controls;
 // flipped, White moves to the top so the bottom always matches the bottom player.
 public class EvalBarView : SKCanvasView
 {
+    static readonly SKTypeface ConsolasFace = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
+
     public static readonly BindableProperty ViewModelProperty =
-        BindableProperty.Create(nameof(ViewModel), typeof(MainViewModel), typeof(EvalBarView));
+        BindableProperty.Create(nameof(ViewModel), typeof(MainViewModel), typeof(EvalBarView),
+            propertyChanged: OnViewModelChanged);
 
     public MainViewModel? ViewModel
     {
@@ -19,16 +22,27 @@ public class EvalBarView : SKCanvasView
         set => SetValue(ViewModelProperty, value);
     }
 
-    protected override void OnPropertyChanged(string? propertyName = null)
+    static void OnViewModelChanged(BindableObject bindable, object? oldValue, object? newValue)
     {
-        base.OnPropertyChanged(propertyName);
-        if (propertyName == nameof(ViewModel) && ViewModel is not null)
-            ViewModel.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName is nameof(MainViewModel.EvalText)
-                    or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Theme))
-                    InvalidateSurface();
-            };
+        var view = (EvalBarView)bindable;
+        if (oldValue is MainViewModel oldVm)
+            oldVm.PropertyChanged -= view.OnVmPropertyChanged;
+        if (newValue is MainViewModel newVm)
+            newVm.PropertyChanged += view.OnVmPropertyChanged;
+    }
+
+    void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.EvalText)
+            or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Theme))
+            InvalidateSurface();
+    }
+
+    protected override void OnHandlerChanging(HandlerChangingEventArgs args)
+    {
+        base.OnHandlerChanging(args);
+        if (args.NewHandler is null && ViewModel is { } vm)
+            vm.PropertyChanged -= OnVmPropertyChanged;
     }
 
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
@@ -74,7 +88,7 @@ public class EvalBarView : SKCanvasView
         var topText = topIsWhite ? eval : NegateEval(eval);
         var bottomText = bottomIsWhite ? eval : NegateEval(eval);
         using var text = new SKPaint { IsAntialias = true };
-        using var font = new SKFont(SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default, Math.Min(11f, w * 0.27f));
+        using var font = new SKFont(ConsolasFace, Math.Min(11f, w * 0.27f));
         var baselineTop = 14f;
         text.Color = topIsWhite ? black : white;
         canvas.DrawText(topText, w / 2f, baselineTop, SKTextAlign.Center, font, text);

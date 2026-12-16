@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using FastChessGui.Models;
 using FastChessGui.Services;
 using FastChessGui.Session;
@@ -15,6 +16,11 @@ public partial class MainPage : ContentPage
     readonly EngineRegistry registry = AppState.Registry;
     readonly SoundService sounds = new();
     readonly System.Text.StringBuilder console = new();
+    readonly ConcurrentQueue<string> pendingConsoleLines = new();
+    readonly ConcurrentDictionary<(string Engine, int MultiPv), EngineInfo> pendingEngineInfo = new();
+    readonly NotationRowPool notationPool;
+    int consoleFlushScheduled;
+    int infoFlushScheduled;
     FastChessSession? session;
     IDispatcherTimer? clockTimer;
 
@@ -82,6 +88,8 @@ public partial class MainPage : ContentPage
         SyncAllLabels();
         UpdatePlayerBars();
         UpdateClocks();
+        notationPool = new NotationRowPool(NotationRows, OnPlyCellClicked, "No moves yet.",
+            numColWidth: 34, fontSize: 12, rowHeight: 26);
         RefreshHistory();
     }
 
@@ -256,15 +264,8 @@ public partial class MainPage : ContentPage
             return;
         }
         var s = new FastChessSession();
-        s.RawLineReceived += (_, line) => MainThread.BeginInvokeOnMainThread(() => AppendConsole(line));
-        s.EngineInfoReceived += (_, info) => MainThread.BeginInvokeOnMainThread(() =>
-        {
-            if (info.Engine == "analysis") vm.UpdateAnalysis(info);
-            else vm.ApplyPlayInfo(info);
-            EvalBar.InvalidateSurface();
-            Board.InvalidateSurface();
-            SyncAllLabels();
-        });
+        s.RawLineReceived += (_, line) => QueueConsoleLine(line);
+        s.EngineInfoReceived += (_, info) => QueueEngineInfo(info);
         s.BestMoveReceived += (_, bm) => MainThread.BeginInvokeOnMainThread(async () => await HandleBestMoveAsync(bm));
         try
         {
@@ -543,52 +544,11 @@ public partial class MainPage : ContentPage
 
     void RefreshHistory()
     {
+        if (notationPool is null)
+            return;
         var t = vm.Theme;
         var rows = MovePairRow.Build(vm.StartFen, vm.History);
-        View? activeCell = null;
-        NotationRows.Children.Clear();
-        if (rows.Count == 0)
-        {
-            NotationRows.Children.Add(new Label
-            {
-                Text = "No moves yet.",
-                FontSize = 12,
-                TextColor = Color.FromArgb(t.Muted),
-                Padding = new Thickness(4, 4),
-            });
-        }
-        else
-        {
-            foreach (var row in rows)
-            {
-                var grid = new Grid
-                {
-                    ColumnDefinitions =
-                    {
-                        new ColumnDefinition(new GridLength(34)),
-                        new ColumnDefinition(GridLength.Star),
-                        new ColumnDefinition(GridLength.Star),
-                    },
-                    ColumnSpacing = 2,
-                };
-                grid.Add(new Label
-                {
-                    Text = $"{row.MoveNumber}.",
-                    FontSize = 12,
-                    TextColor = Color.FromArgb(t.Muted),
-                    VerticalOptions = LayoutOptions.Center,
-                    HorizontalTextAlignment = TextAlignment.End,
-                    Padding = new Thickness(0, 0, 4, 0),
-                }, 0);
-                var whiteCell = PlyCell(row.WhiteSan, row.WhitePly, t);
-                if (row.WhitePly == vm.ViewingPly) activeCell = whiteCell;
-                grid.Add(whiteCell, 1);
-                var blackCell = PlyCell(row.BlackSan, row.BlackPly, t);
-                if (row.BlackPly == vm.ViewingPly) activeCell = blackCell;
-                grid.Add(blackCell, 2);
-                NotationRows.Children.Add(grid);
-            }
-        }
+        var activeCell = notationPool.Sync(rows, vm.ViewingPly, t, "No moves yet.");
         GameLabel.Text = vm.GameOver
             ? $"Game over: {vm.Result}"
             : localGameOver
@@ -612,28 +572,6 @@ public partial class MainPage : ContentPage
                 try { await NotationScroll.ScrollToAsync(target, ScrollToPosition.Center, false); } catch { }
             });
         }
-    }
-
-    View PlyCell(string? san, int? ply, Theme t)
-    {
-        if (san is null || ply is null)
-            return new BoxView { Color = Colors.Transparent, HeightRequest = 26 };
-        var active = ply.Value == vm.ViewingPly;
-        var button = new Button
-        {
-            Text = san,
-            FontSize = 12,
-            Padding = new Thickness(2, 0),
-            HeightRequest = 26,
-            MinimumHeightRequest = 26,
-            CornerRadius = 4,
-            BorderWidth = 0,
-            BackgroundColor = Color.FromArgb(active ? t.Accent : t.Card),
-            TextColor = Color.FromArgb(active ? t.AccentText : t.Text),
-            CommandParameter = ply.Value,
-        };
-        button.Clicked += OnPlyCellClicked;
-        return button;
     }
 
     void OnPlyCellClicked(object? sender, EventArgs e)
@@ -1272,7 +1210,7 @@ public partial class MainPage : ContentPage
         var t = vm.Theme;
         var card = Color.FromArgb(t.Card);
         var text = Color.FromArgb(t.Text);
-        PgnGamesList.Children.Clear();
+        UiHelpers.DisconnectAndClear(PgnGamesList);
         foreach (var g in pendingPgnGames)
         {
             var ev = string.IsNullOrWhiteSpace(g.Event) ? string.Empty : $"{g.Event} · ";
@@ -1517,6 +1455,8 @@ public partial class MainPage : ContentPage
         consoleVisible = !consoleVisible;
         ConsoleDock.IsVisible = consoleVisible;
         ConsoleButton.Text = consoleVisible ? "Hide console" : "Console";
+        if (consoleVisible)
+            FlushConsole();
     }
 
     void OnSoundClicked(object? sender, EventArgs e)
@@ -1526,13 +1466,71 @@ public partial class MainPage : ContentPage
         vm.SetStatus(sounds.Muted ? "Sounds muted." : "Sounds on.");
     }
 
-    void AppendConsole(string line)
+    void QueueConsoleLine(string line)
     {
-        console.AppendLine(line);
-        if (console.Length > 24000)
-            console.Remove(0, console.Length - 24000);
-        ConsoleLabel.Text = console.ToString();
-        try { _ = ConsoleScroll.ScrollToAsync(0, ConsoleScroll.ContentSize.Height, false); } catch { }
+        pendingConsoleLines.Enqueue(line);
+        while (pendingConsoleLines.Count > 500)
+            pendingConsoleLines.TryDequeue(out _);
+        if (consoleVisible && Interlocked.Exchange(ref consoleFlushScheduled, 1) == 0)
+            MainThread.BeginInvokeOnMainThread(FlushConsole);
+    }
+
+    void FlushConsole()
+    {
+        try
+        {
+            var added = false;
+            while (pendingConsoleLines.TryDequeue(out var line))
+            {
+                console.AppendLine(line);
+                added = true;
+            }
+            if (console.Length > 24000)
+                console.Remove(0, console.Length - 24000);
+            if (consoleVisible && (added || string.IsNullOrEmpty(ConsoleLabel.Text)))
+            {
+                ConsoleLabel.Text = console.ToString();
+                try { _ = ConsoleScroll.ScrollToAsync(0, ConsoleScroll.ContentSize.Height, false); } catch { }
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref consoleFlushScheduled, 0);
+            if (consoleVisible && !pendingConsoleLines.IsEmpty && Interlocked.Exchange(ref consoleFlushScheduled, 1) == 0)
+                MainThread.BeginInvokeOnMainThread(FlushConsole);
+        }
+    }
+
+    void QueueEngineInfo(EngineInfo info)
+    {
+        pendingEngineInfo[(info.Engine, info.MultiPv)] = info;
+        if (Interlocked.Exchange(ref infoFlushScheduled, 1) == 0)
+            MainThread.BeginInvokeOnMainThread(FlushEngineInfo);
+    }
+
+    void FlushEngineInfo()
+    {
+        try
+        {
+            var any = false;
+            foreach (var key in pendingEngineInfo.Keys)
+            {
+                if (pendingEngineInfo.TryRemove(key, out var info))
+                {
+                    if (info.Engine == "analysis") vm.UpdateAnalysis(info);
+                    else vm.ApplyPlayInfo(info);
+                    any = true;
+                }
+            }
+            if (any)
+                SyncAllLabels();
+        }
+        finally
+        {
+            Interlocked.Exchange(ref infoFlushScheduled, 0);
+            if (!pendingEngineInfo.IsEmpty && Interlocked.Exchange(ref infoFlushScheduled, 1) == 0)
+                MainThread.BeginInvokeOnMainThread(FlushEngineInfo);
+        }
     }
 
     void TickClock()

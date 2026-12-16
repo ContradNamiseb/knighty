@@ -131,7 +131,7 @@ public partial class EnginesPage : ContentPage
         allSchema = null;
         workingValues.Clear();
         optionRows.Clear();
-        OptionsPanel.Children.Clear();
+        UiHelpers.DisconnectAndClear(OptionsPanel);
         RawOptionsRow.IsVisible = true;
         OptionsEntry.Text = options is null ? string.Empty : string.Join("; ", options.Select(kv => $"{kv.Key}={kv.Value}"));
         SchemaTools.IsVisible = false;
@@ -189,7 +189,7 @@ public partial class EnginesPage : ContentPage
         var accent = Color.FromArgb(t.Accent);
         var filter = OptionFilterEntry.Text?.Trim() ?? string.Empty;
 
-        OptionsPanel.Children.Clear();
+        UiHelpers.DisconnectAndClear(OptionsPanel);
         optionRows.Clear();
         foreach (var opt in allSchema)
         {
