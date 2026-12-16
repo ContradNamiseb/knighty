@@ -56,6 +56,19 @@ public sealed class TournamentGameState
         Wtime = e.Wtime;
         Btime = e.Btime;
         Board.LoadFen(StartFen);
+        foreach (var mv in e.Opening)
+        {
+            try
+            {
+                Board.ApplyUciMove(mv);
+                moves.Add(new TournamentMove(mv, mv, string.Empty));
+                plyEvals.Add(null);
+            }
+            catch
+            {
+                break;
+            }
+        }
     }
 
     // Returns true when the move was recorded as played (legal), false for an

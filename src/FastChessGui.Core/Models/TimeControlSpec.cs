@@ -9,8 +9,8 @@ public enum TimeControlKind
     Nodes,
 }
 
-// Parsed fastchess/GUI time control: clock ("1+0", "3+2", "5+0", "10+0.1",
-// "0:30+1"), fixed movetime ("movetime=1000" ms) or fixed nodes ("nodes=400").
+// Parsed fastchess/GUI time control: clock ("5:00+0", "3:00+2", "10+0.1",
+// "0:30+1", "5m+0"), fixed movetime ("movetime=1000" ms) or fixed nodes ("nodes=400").
 public sealed record TimeControlSpec(
     string Raw,
     TimeControlKind Kind,
@@ -20,11 +20,11 @@ public sealed record TimeControlSpec(
 {
     public static IReadOnlyList<string> Presets { get; } = new[]
     {
-        "1+0", "3+2", "5+0", "10+0.1", "0:30+1", "movetime=1000", "nodes=400",
+        "5:00+0", "3:00+2", "1:00+0", "10:00+0", "0:30+1", "10+0.1", "movetime=1000", "nodes=400",
     };
 
-    // fastchess TC token semantics: base/increment are seconds ("5+0" = 5s).
-    public static TimeControlSpec Default { get; } = new("5+0", TimeControlKind.Clock, 5000, 0, 0);
+    // Human-playable default (5 minutes) while preserving fastchess seconds syntax for bare numbers.
+    public static TimeControlSpec Default { get; } = new("5:00+0", TimeControlKind.Clock, 300_000, 0, 0);
 
     public bool IsClock => Kind == TimeControlKind.Clock;
 
@@ -71,7 +71,7 @@ public sealed record TimeControlSpec(
         return true;
     }
 
-    // Seconds ("3", "0.1") or minutes:seconds ("0:30", "1:30.5").
+    // Seconds ("3", "0.1", "3s"), minutes ("5m"), or minutes:seconds ("5:00", "0:30", "1:30.5").
     static bool TrySeconds(string text, out int ms)
     {
         ms = 0;
@@ -89,6 +89,17 @@ public sealed record TimeControlSpec(
                 secs < 0 || secs >= 60)
                 return false;
             seconds = mins * 60.0 + secs;
+        }
+        else if (text.EndsWith('m') || text.EndsWith('M'))
+        {
+            if (!double.TryParse(text[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var mins) || mins < 0)
+                return false;
+            seconds = mins * 60.0;
+        }
+        else if (text.EndsWith('s') || text.EndsWith('S'))
+        {
+            if (!double.TryParse(text[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) || seconds < 0)
+                return false;
         }
         else
         {

@@ -111,7 +111,7 @@
                 <ScrollView>
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Engines (select 2 or more)" FontSize="12" FontAttributes="Bold" />
-                        <CollectionView x:Name="EngineList" HeightRequest="64" SelectionMode="Multiple">
+                        <CollectionView x:Name="EngineList" HeightRequest="96" SelectionMode="Multiple">
                             <CollectionView.ItemTemplate>
                                 <DataTemplate>
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Padding="36,1,4,1">

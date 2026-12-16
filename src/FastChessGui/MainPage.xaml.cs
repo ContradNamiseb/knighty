@@ -23,8 +23,8 @@ public partial class MainPage : ContentPage
     bool consoleVisible;
     bool keysHooked;
     bool refreshingEngines;
-    int lastHistoryCount;
     bool windowHooked;
+    int seenRegistryVersion = AppState.RegistryVersion;
 
     bool analysisOn;
     bool analysisLoaded;
@@ -37,9 +37,11 @@ public partial class MainPage : ContentPage
     bool autoReply;
     bool engineThinking;
     bool localGameOver;
+    string? localGameOverReason;
+    string? localGameOverResult;
     bool clockRunning;
-    int whiteMs = 5000;
-    int blackMs = 5000;
+    int whiteMs = TimeControlSpec.Default.InitialMs;
+    int blackMs = TimeControlSpec.Default.InitialMs;
     TimeControlSpec tcSpec = TimeControlSpec.Default;
     string playAsChoice = "White";
     Side playerSide = Side.White;
@@ -104,8 +106,33 @@ public partial class MainPage : ContentPage
         }
         if (session is null)
             await InitSessionAsync();
+        else if (seenRegistryVersion != AppState.RegistryVersion)
+            await UnloadStaleEnginesAsync();
         await ConsumePendingAnalysisAsync();
         HookKeyboard();
+    }
+
+    async Task UnloadStaleEnginesAsync()
+    {
+        seenRegistryVersion = AppState.RegistryVersion;
+        if (session is null || !sessionReady) return;
+        await StopActivePlayAndWatchAsync();
+        if (analysisOn)
+        {
+            analysisOn = false;
+            AnalyzeButton.Text = "Analyze";
+            try { await session.EngineStopAsync("analysis"); } catch { }
+            vm.ResetAnalysis();
+            ApplyTheme();
+        }
+        try
+        {
+            if (analysisLoaded) { await session.EngineUnloadAsync("analysis"); analysisLoaded = false; }
+            if (playLoaded) { await session.EngineUnloadAsync("play"); playLoaded = false; }
+            if (watchALoaded) { await session.EngineUnloadAsync("engineA"); watchALoaded = false; }
+            if (watchBLoaded) { await session.EngineUnloadAsync("engineB"); watchBLoaded = false; }
+        }
+        catch { }
     }
 
     // TournamentPage "Open in Analysis" handoff: load start FEN + moves, show
@@ -121,20 +148,16 @@ public partial class MainPage : ContentPage
         {
             await StopActivePlayAndWatchAsync();
             watchShown = false;
-            localGameOver = false;
+            ClearLocalGameOver();
             importedWhiteName = game.White;
             importedBlackName = game.Black;
             var start = game.StartFen == StartPos || string.IsNullOrWhiteSpace(game.StartFen) ? null : game.StartFen;
-            await session.SetPositionAsync(start, game.Moves);
-            lastHistoryCount = vm.History.Count;
+            var st = await session.SetPositionAsync(start, game.Moves);
             ResetClocksForTc();
+            ApplyDaemonState(st, isMove: false);
             vm.SetPlyEvals(game.PlyEvals);
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
-            UpdatePlayerBars();
-            UpdateClocks();
-            Board.InvalidateSurface();
-            EvalBar.InvalidateSurface();
             EvalGraph.InvalidateSurface();
             vm.SetStatus($"{game.White} vs {game.Black} ({game.Result}) — ready on Main Board.");
         }
@@ -180,6 +203,49 @@ public partial class MainPage : ContentPage
 
     // --- setup ---------------------------------------------------------------
 
+    void ClearLocalGameOver()
+    {
+        localGameOver = false;
+        localGameOverReason = null;
+        localGameOverResult = null;
+    }
+
+    // Apply a daemon board reply synchronously on the UI thread so callers
+    // (AutoReply, WatchNextAsync, history/PGN/FEN loads) never race with a
+    // deferred StateChanged callback.
+    void ApplyDaemonState(ChessBoardState st, bool isMove)
+    {
+        var beforePieces = vm.State.PieceCount();
+        vm.ApplyBoardState(st);
+        RefreshHistory();
+        UpdatePlayerBars();
+        UpdateClocks();
+        Board.InvalidateSurface();
+        EvalBar.InvalidateSurface();
+        EvalGraph.InvalidateSurface();
+        SyncAllLabels();
+        if (isMove)
+        {
+            if (!st.GameOver && tcSpec.IsClock)
+            {
+                var mover = vm.State.SideToMove == Side.White ? Side.Black : Side.White;
+                AddIncrement(mover);
+                StartClock();
+                UpdateClocks();
+            }
+            else if (st.GameOver)
+            {
+                clockRunning = false;
+                UpdateClocks();
+            }
+            var afterPieces = vm.State.PieceCount();
+            if (st.GameOver) sounds.PlayEnd();
+            else if (st.InCheck) sounds.PlayCheck();
+            else if (afterPieces < beforePieces) sounds.PlayCapture();
+            else sounds.PlayMove();
+        }
+    }
+
     async Task InitSessionAsync()
     {
         var path = FastChessLocator.Find();
@@ -190,37 +256,6 @@ public partial class MainPage : ContentPage
             return;
         }
         var s = new FastChessSession();
-        s.StateChanged += (_, st) => MainThread.BeginInvokeOnMainThread(() =>
-        {
-            var beforePieces = vm.State.PieceCount();
-            var grew = st.History.Count > lastHistoryCount;
-            vm.ApplyBoardState(st);
-            lastHistoryCount = st.History.Count;
-            RefreshHistory();
-            UpdatePlayerBars();
-            UpdateClocks();
-            Board.InvalidateSurface();
-            EvalBar.InvalidateSurface();
-            SyncAllLabels();
-            if (grew && !st.GameOver && tcSpec.IsClock)
-            {
-                var mover = vm.State.SideToMove == Side.White ? Side.Black : Side.White;
-                AddIncrement(mover);
-                StartClock();
-            }
-            else if (st.GameOver)
-            {
-                clockRunning = false;
-            }
-            if (grew)
-            {
-                var afterPieces = vm.State.PieceCount();
-                if (st.GameOver) sounds.PlayEnd();
-                else if (st.InCheck) sounds.PlayCheck();
-                else if (afterPieces < beforePieces) sounds.PlayCapture();
-                else sounds.PlayMove();
-            }
-        });
         s.RawLineReceived += (_, line) => MainThread.BeginInvokeOnMainThread(() => AppendConsole(line));
         s.EngineInfoReceived += (_, info) => MainThread.BeginInvokeOnMainThread(() =>
         {
@@ -235,14 +270,13 @@ public partial class MainPage : ContentPage
         {
             await s.StartAsync(path);
             session = s;
-            await s.SetPositionAsync();
+            var st = await s.SetPositionAsync();
             sessionReady = true;
+            seenRegistryVersion = AppState.RegistryVersion;
             ResetClocksForTc();
+            ApplyDaemonState(st, isMove: false);
             vm.SetStatus("Connected to fastchess --gui.");
             SyncAllLabels();
-            RefreshHistory();
-            UpdatePlayerBars();
-            UpdateClocks();
         }
         catch (Exception ex)
         {
@@ -489,16 +523,22 @@ public partial class MainPage : ContentPage
         }
         var t = vm.Theme;
         var over = vm.GameOver || localGameOver;
+        var topMs = topIsWhite ? whiteMs : blackMs;
+        var bottomMs = topIsWhite ? blackMs : whiteMs;
+        var topFlagged = tcSpec.IsClock && topMs <= 0;
+        var bottomFlagged = tcSpec.IsClock && bottomMs <= 0;
         var topActive = !over && vm.State.SideToMove == (topIsWhite ? Side.White : Side.Black);
         var bottomActive = !over && !topActive;
         var border = new SolidColorBrush(Color.FromArgb(t.Border));
         var accent = new SolidColorBrush(Color.FromArgb(t.Accent));
-        TopClockCard.Stroke = topActive ? accent : border;
-        BottomClockCard.Stroke = bottomActive ? accent : border;
-        TopClockCard.StrokeThickness = topActive ? 2.5 : 1;
-        BottomClockCard.StrokeThickness = bottomActive ? 2.5 : 1;
-        TopClockLabel.TextColor = Color.FromArgb(t.Text);
-        BottomClockLabel.TextColor = Color.FromArgb(t.Text);
+        var flagColor = Color.FromArgb("#e05555");
+        var flagBrush = new SolidColorBrush(flagColor);
+        TopClockCard.Stroke = topFlagged ? flagBrush : topActive ? accent : border;
+        BottomClockCard.Stroke = bottomFlagged ? flagBrush : bottomActive ? accent : border;
+        TopClockCard.StrokeThickness = topFlagged || topActive ? 2.5 : 1;
+        BottomClockCard.StrokeThickness = bottomFlagged || bottomActive ? 2.5 : 1;
+        TopClockLabel.TextColor = topFlagged ? flagColor : Color.FromArgb(t.Text);
+        BottomClockLabel.TextColor = bottomFlagged ? flagColor : Color.FromArgb(t.Text);
     }
 
     void RefreshHistory()
@@ -551,9 +591,11 @@ public partial class MainPage : ContentPage
         }
         GameLabel.Text = vm.GameOver
             ? $"Game over: {vm.Result}"
-            : vm.IsViewingHistory
-                ? $"History {vm.ViewingPly}/{vm.History.Count}"
-                : "Game";
+            : localGameOver
+                ? $"Game over: {localGameOverReason ?? "finished"}"
+                : vm.IsViewingHistory
+                    ? $"History {vm.ViewingPly}/{vm.History.Count}"
+                    : "Game";
         var live = !vm.IsViewingHistory;
         LiveButton.BackgroundColor = Color.FromArgb(live ? t.Accent : t.Card);
         LiveButton.TextColor = Color.FromArgb(live ? t.AccentText : t.Text);
@@ -637,7 +679,8 @@ public partial class MainPage : ContentPage
     {
         if (!sessionReady || session is null) { vm.SetStatus("No fastchess session."); return false; }
         if (vm.IsViewingHistory) { vm.SetStatus("Viewing history — press Live to move."); return false; }
-        if (vm.GameOver || localGameOver) { vm.SetStatus("Game over — start a new game."); return false; }
+        if (vm.GameOver) { vm.SetStatus($"Game over ({vm.Result}) — start a new game."); return false; }
+        if (localGameOver) { vm.SetStatus($"Game over ({localGameOverReason ?? "finished"}) — start a new game."); return false; }
         if (watchOn) { vm.SetStatus("Engine watch is running — stop the watch to play."); return false; }
         if (engineThinking) { vm.SetStatus("Engine is thinking…"); return false; }
         return true;
@@ -706,10 +749,10 @@ public partial class MainPage : ContentPage
         vm.SelectSquare(null);
         try
         {
-            await session!.ApplyMoveAsync(uci);
-            if (vm.History.Count > 0)
+            var st = await session!.ApplyMoveAsync(uci);
+            ApplyDaemonState(st, isMove: true);
+            if (vm.History.Count > 0 && !st.GameOver)
                 vm.SetStatus($"{vm.History[^1].San} played.");
-            Board.InvalidateSurface();
             if (analysisOn) await RestartAnalysisAsync();
             if (autoReply && vm.State.SideToMove != playerSide && !vm.GameOver && !localGameOver)
                 await EngineMoveAsync();
@@ -778,14 +821,10 @@ public partial class MainPage : ContentPage
             {
                 var prefix = vm.History.Take(vm.ViewingPly).Select(h => h.Uci).ToList();
                 var start = vm.StartFen == StartPos ? null : vm.StartFen;
-                await session.SetPositionAsync(start, prefix);
-                lastHistoryCount = vm.History.Count;
-                localGameOver = false;
+                var st = await session.SetPositionAsync(start, prefix);
+                ClearLocalGameOver();
                 ResetClocksForTc();
-                UpdatePlayerBars();
-                UpdateClocks();
-                Board.InvalidateSurface();
-                EvalGraph.InvalidateSurface();
+                ApplyDaemonState(st, isMove: false);
             }
             catch (Exception ex)
             {
@@ -834,8 +873,7 @@ public partial class MainPage : ContentPage
     async void OnEnginePicked(object? sender, EventArgs e)
     {
         if (refreshingEngines || !sessionReady || session is null) return;
-        if (watchOn)
-            await StopWatchAsync("Engine changed.");
+        await StopActivePlayAndWatchAsync();
         if (analysisOn)
         {
             analysisOn = false;
@@ -891,7 +929,16 @@ public partial class MainPage : ContentPage
     async Task EngineMoveAsync()
     {
         if (!CanPlay() || engineThinking || session is null) return;
-        if (!await EnsureEngineLoadedAsync("play", analysis: false)) return;
+        // Pause the clock while a cold engine (e.g. Lc0) initializes weights/backend
+        // so startup latency never flags the engine on move 1.
+        var wasClockRunning = clockRunning;
+        clockRunning = false;
+        if (!await EnsureEngineLoadedAsync("play", analysis: false))
+        {
+            clockRunning = wasClockRunning;
+            if (clockRunning) lastClockTickTicks = Stopwatch.GetTimestamp();
+            return;
+        }
         engineThinking = true;
         UpdatePlayerBars();
         vm.SetStatus("Engine thinking…");
@@ -937,8 +984,9 @@ public partial class MainPage : ContentPage
                 return;
             try
             {
-                await session.ApplyMoveAsync(bm.Move);
-                if (watchOn && !vm.GameOver)
+                var st = await session.ApplyMoveAsync(bm.Move);
+                ApplyDaemonState(st, isMove: true);
+                if (watchOn && !vm.GameOver && !localGameOver)
                     await WatchNextAsync();
                 else if (vm.GameOver)
                     await StopWatchAsync($"Watch finished: {vm.Result}.");
@@ -959,8 +1007,10 @@ public partial class MainPage : ContentPage
             return;
         try
         {
-            await session.ApplyMoveAsync(bm.Move);
-            vm.SetStatus($"Engine played {bm.Move}.");
+            var st = await session.ApplyMoveAsync(bm.Move);
+            ApplyDaemonState(st, isMove: true);
+            if (!st.GameOver)
+                vm.SetStatus($"Engine played {bm.Move}.");
             if (analysisOn) await RestartAnalysisAsync();
         }
         catch (Exception ex)
@@ -1014,22 +1064,22 @@ public partial class MainPage : ContentPage
             vm.SetStatus("Select engines for both sides first.");
             return;
         }
+        await StopActivePlayAndWatchAsync();
         if (!await EnsureWatchEngineAsync("engineA", first: true)) return;
         if (!await EnsureWatchEngineAsync("engineB", first: false)) return;
         try
         {
             await session.EngineNewGameAsync("engineA");
             await session.EngineNewGameAsync("engineB");
-            await session.SetPositionAsync();
-            localGameOver = false;
+            var st = await session.SetPositionAsync();
+            ClearLocalGameOver();
             ResetClocksForTc();
             importedWhiteName = importedBlackName = null;
             watchOn = true;
             watchShown = true;
             WatchButton.Text = "Stop watch";
             ApplyTheme();
-            UpdatePlayerBars();
-            UpdateClocks();
+            ApplyDaemonState(st, isMove: false);
             if (tcSpec.IsClock) StartClock();
             vm.SetStatus($"Watching {white} (White) vs {black} (Black)…");
             await WatchNextAsync();
@@ -1086,19 +1136,17 @@ public partial class MainPage : ContentPage
             await StopActivePlayAndWatchAsync();
             watchShown = false;
             importedWhiteName = importedBlackName = null;
-            await session.SetPositionAsync();
-            localGameOver = false;
-            lastHistoryCount = 0;
+            var st = await session.SetPositionAsync();
+            ClearLocalGameOver();
             if (playAsChoice == "Random")
                 playerSide = ResolveHumanSide();
             ResetClocksForTc();
             vm.ResetAnalysis();
+            ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
             vm.SetStatus("New game.");
-            UpdatePlayerBars();
-            UpdateClocks();
-            if (!watchOn && playerSide == Side.Black && EnginePicker.SelectedItem is not null && !localGameOver)
+            if (autoReply && !watchOn && playerSide == Side.Black && EnginePicker.SelectedItem is not null && !localGameOver)
                 await EngineMoveAsync();
         }
         catch (Exception ex) { vm.SetStatus(ex.Message); }
@@ -1147,13 +1195,15 @@ public partial class MainPage : ContentPage
             await StopActivePlayAndWatchAsync();
             watchShown = false;
             var start = vm.StartFen == StartPos ? null : vm.StartFen;
-            await session.SetPositionAsync(start, moves);
-            localGameOver = false;
-            clockRunning = tcSpec.IsClock && !vm.GameOver && !watchOn && vm.History.Count > 0;
+            var st = await session.SetPositionAsync(start, moves);
+            ClearLocalGameOver();
+            if (tcSpec.IsClock && (whiteMs <= 0 || blackMs <= 0))
+                ResetClocksForTc();
+            ApplyDaemonState(st, isMove: false);
+            clockRunning = tcSpec.IsClock && !vm.GameOver && !watchOn && vm.History.Count > 0 && whiteMs > 0 && blackMs > 0;
             if (clockRunning) lastClockTickTicks = Stopwatch.GetTimestamp();
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
-            UpdatePlayerBars();
             UpdateClocks();
             vm.SetStatus($"Took back {remove} plies.");
         }
@@ -1166,8 +1216,12 @@ public partial class MainPage : ContentPage
         await StopActivePlayAndWatchAsync();
         watchShown = false;
         localGameOver = true;
+        localGameOverResult = playerSide == Side.White ? "0-1" : "1-0";
+        localGameOverReason = $"{localGameOverResult} (resigned)";
         clockRunning = false;
         vm.SetStatus("You resigned.");
+        RefreshHistory();
+        UpdateClocks();
         SyncAllLabels();
     }
 
@@ -1202,14 +1256,12 @@ public partial class MainPage : ContentPage
             await StopActivePlayAndWatchAsync();
             watchShown = false;
             importedWhiteName = importedBlackName = null;
-            await session.ImportPgnAsync(pgn);
-            localGameOver = false;
-            lastHistoryCount = vm.History.Count;
+            var st = await session.ImportPgnAsync(pgn);
+            ClearLocalGameOver();
             ResetClocksForTc();
+            ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
-            UpdatePlayerBars();
-            UpdateClocks();
             vm.SetStatus($"Loaded PGN: {label}");
         }
         catch (Exception ex) { vm.SetStatus($"PGN import failed: {ex.Message}"); }
@@ -1268,7 +1320,7 @@ public partial class MainPage : ContentPage
         {
             var white = WhiteName();
             var black = BlackName();
-            var pgn = await session.ExportPgnAsync("FastChess GUI", white, black);
+            var pgn = await session.ExportPgnAsync("FastChess GUI", white, black, localGameOverResult);
             var dir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var path = Path.Combine(dir, $"fastchess-{DateTime.Now:yyyyMMdd-HHmmss}.pgn");
             await File.WriteAllTextAsync(path, pgn);
@@ -1295,20 +1347,18 @@ public partial class MainPage : ContentPage
             await StopActivePlayAndWatchAsync();
             watchShown = false;
             importedWhiteName = importedBlackName = null;
-            await session.SetPositionAsync(fen);
-            localGameOver = false;
-            lastHistoryCount = 0;
+            var st = await session.SetPositionAsync(fen);
+            ClearLocalGameOver();
             ResetClocksForTc();
+            ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
-            UpdatePlayerBars();
-            UpdateClocks();
             vm.SetStatus("Position set from FEN.");
         }
         catch (Exception ex) { vm.SetStatus($"FEN rejected: {ex.Message}"); }
     }
 
-    async void OnThemePicked(object? sender, EventArgs e)
+    void OnThemePicked(object? sender, EventArgs e)
     {
         if (ThemePicker.SelectedItem is string name)
             vm.Themes.Apply(name);
@@ -1437,6 +1487,8 @@ public partial class MainPage : ContentPage
         if (localGameOver || vm.GameOver)
             return;
         localGameOver = true;
+        localGameOverResult = loser == Side.White ? "0-1" : "1-0";
+        localGameOverReason = $"{localGameOverResult} (time)";
         clockRunning = false;
         var msg = loser == Side.White ? "White lost on time." : "Black lost on time.";
         if (watchOn)
@@ -1453,6 +1505,7 @@ public partial class MainPage : ContentPage
             }
             vm.SetStatus(msg);
         }
+        RefreshHistory();
         UpdatePlayerBars();
         UpdateClocks();
     }

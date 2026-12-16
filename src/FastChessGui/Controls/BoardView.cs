@@ -77,6 +77,9 @@ public class BoardView : SKCanvasView
         base.OnTouch(e);
         if (ViewModel is null)
             return;
+        if (e.DeviceType == SKTouchDeviceType.Mouse && e.MouseButton != SKMouseButton.Left &&
+            e.ActionType is SKTouchAction.Pressed or SKTouchAction.Released)
+            return;
         switch (e.ActionType)
         {
             case SKTouchAction.Pressed:
@@ -91,7 +94,7 @@ public class BoardView : SKCanvasView
                 e.Handled = true;
                 var dx = e.Location.X - pressPoint.X;
                 var dy = e.Location.Y - pressPoint.Y;
-                if (!dragging && (dx * dx + dy * dy) > 36f)
+                if (!dragging && (dx * dx + dy * dy) > 36f && ViewModel.State[pressSquare] is not null)
                 {
                     dragging = true;
                     dragSquare = pressSquare;
@@ -105,15 +108,14 @@ public class BoardView : SKCanvasView
             case SKTouchAction.Released:
                 e.Handled = true;
                 var from = pressSquare;
-                var wasDragging = dragging;
                 pressSquare = null;
                 dragging = false;
                 dragSquare = null;
                 if (from is null) { InvalidateSurface(); return; }
                 var to = PointToSquare(e.Location);
-                if (wasDragging && to is not null && to != from)
+                if (to is not null && to != from && ViewModel.State[from] is not null)
                     MoveDropped?.Invoke(from, to);
-                else if (!wasDragging && to is not null)
+                else if (to is not null)
                     SquareTapped?.Invoke(to);
                 InvalidateSurface();
                 break;

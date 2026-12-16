@@ -149,6 +149,10 @@ public class Iteration3CoreTests
     [InlineData("1+0", TimeControlKind.Clock, 1000, 0, 0)]
     [InlineData("3+2", TimeControlKind.Clock, 3000, 2000, 0)]
     [InlineData("5+0", TimeControlKind.Clock, 5000, 0, 0)]
+    [InlineData("5:00+0", TimeControlKind.Clock, 300000, 0, 0)]
+    [InlineData("3:00+2", TimeControlKind.Clock, 180000, 2000, 0)]
+    [InlineData("5m+0", TimeControlKind.Clock, 300000, 0, 0)]
+    [InlineData("3m+2s", TimeControlKind.Clock, 180000, 2000, 0)]
     [InlineData("10+0.1", TimeControlKind.Clock, 10000, 100, 0)]
     [InlineData("0:30+1", TimeControlKind.Clock, 30000, 1000, 0)]
     [InlineData("1:30.5+0.5", TimeControlKind.Clock, 90500, 500, 0)]
@@ -184,12 +188,27 @@ public class Iteration3CoreTests
     [Fact]
     public void TimeControlSpec_LabelsAndPresets()
     {
-        Assert.Contains("3+2", TimeControlSpec.Presets);
+        Assert.Contains("5:00+0", TimeControlSpec.Presets);
+        Assert.Contains("3:00+2", TimeControlSpec.Presets);
         Assert.Contains("nodes=400", TimeControlSpec.Presets);
         Assert.Equal("400n", TimeControlSpec.Parse("nodes=400").ClockLabel);
         Assert.Equal("1s", TimeControlSpec.Parse("movetime=1000").ClockLabel);
         Assert.Equal("3+2", TimeControlSpec.Parse("3+2").ClockLabel);
-        Assert.Equal(5000, TimeControlSpec.Default.InitialMs);
+        Assert.Equal(300_000, TimeControlSpec.Default.InitialMs);
+        Assert.Equal("5:00+0", TimeControlSpec.Default.Raw);
+    }
+
+    [Fact]
+    public void TournamentGameState_ReplaysOpeningMoves_BeforeFirstEngineMove()
+    {
+        var g = new TournamentGameState(new GameStarted(
+            1, 1, "Lc0", "SF", Start, new[] { "e2e4", "d7d5" }, 60_000, 60_000));
+        Assert.Equal(2, g.Moves.Count);
+        Assert.Equal(2, g.PlyEvals.Count);
+        Assert.Equal(Side.White, g.Board.SideToMove);
+        Assert.True(g.ApplyMove(Move(1, 3, "white", "Lc0", "e4d5", "exd5", AfterExd5, new UciScore(false, 40, null), 59_000, 60_000)));
+        Assert.Equal(3, g.Moves.Count);
+        Assert.Equal(1, MaterialTracker.Compute(g.Board).MaterialBalance);
     }
 
     [Fact]

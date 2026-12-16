@@ -443,6 +443,7 @@ public partial class EnginesPage : ContentPage
         var record = new EngineRecord(name, path, NullIfBlank(ArgsEntry.Text), NullIfBlank(DirEntry.Text),
             options, compliant, allSchema?.ToList());
         registry.AddOrUpdate(record);
+        AppState.NotifyRegistryChanged();
         selected = record;
         RefreshList();
         EngineList.SelectedItem = record;
@@ -457,6 +458,7 @@ public partial class EnginesPage : ContentPage
             StatusLabel.Text = "Select an engine to delete.";
             return;
         }
+        AppState.NotifyRegistryChanged();
         selected = null;
         compliant = null;
         NameEntry.Text = PathEntry.Text = ArgsEntry.Text = DirEntry.Text = string.Empty;
@@ -563,6 +565,7 @@ public partial class EnginesPage : ContentPage
                 var record = new EngineRecord(name, path, args, dir, CollectOptions(), passed,
                     hasSchema ? schema : null);
                 registry.AddOrUpdate(record);
+                AppState.NotifyRegistryChanged();
                 selected = record;
                 RefreshList();
                 EngineList.SelectedItem = record;

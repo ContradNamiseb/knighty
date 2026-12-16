@@ -46,7 +46,9 @@ public class EvalGraphView : SKCanvasView
         if (e.ActionType != SKTouchAction.Pressed || ViewModel is null)
             return;
         var vm = ViewModel;
-        var maxPly = Math.Max(1, vm.EvalPoints.Count - 1);
+        if (vm.EvalPoints.Count < 2)
+            return;
+        var maxPly = vm.EvalPoints.Count - 1;
         var w = (float)CanvasSize.Width;
         if (w <= 1f)
             return;

@@ -24,4 +24,7 @@ public static class AppState
         new(EngineRegistry.DefaultPath);
 
     public static PendingAnalysisGame? PendingAnalysisGame { get; set; }
+
+    public static int RegistryVersion { get; private set; }
+    public static void NotifyRegistryChanged() => RegistryVersion++;
 }

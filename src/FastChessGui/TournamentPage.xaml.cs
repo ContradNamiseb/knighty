@@ -686,26 +686,32 @@ public partial class TournamentPage : ContentPage
         }
     }
 
-    static View NotationCell(string? san, int? ply, int lastPly, Theme t)
+    View NotationCell(string? san, int? ply, int lastPly, Theme t)
     {
         if (san is null || ply is null)
             return new BoxView { Color = Colors.Transparent, HeightRequest = 22 };
         var active = ply.Value == lastPly;
-        return new Border
+        var btn = new Button
         {
-            StrokeThickness = 0,
-            BackgroundColor = Color.FromArgb(active ? t.Accent : t.Card),
-            StrokeShape = new RoundRectangle { CornerRadius = 4 },
+            Text = san,
+            FontSize = 11,
+            Padding = new Thickness(2, 0),
             HeightRequest = 22,
-            Content = new Label
-            {
-                Text = san,
-                FontSize = 11,
-                TextColor = Color.FromArgb(active ? t.AccentText : t.Text),
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
-            },
+            MinimumHeightRequest = 22,
+            CornerRadius = 4,
+            BorderWidth = 0,
+            BackgroundColor = Color.FromArgb(active ? t.Accent : t.Card),
+            TextColor = Color.FromArgb(active ? t.AccentText : t.Text),
+            CommandParameter = ply.Value,
         };
+        btn.Clicked += OnWatchNotationCellClicked;
+        return btn;
+    }
+
+    void OnWatchNotationCellClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: int ply })
+            OnWatchGraphPlySelected(ply);
     }
 
     void RefreshGamesList()
