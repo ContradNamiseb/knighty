@@ -1,4 +1,5 @@
-﻿using FastChessGui.Models;
+﻿using System.Diagnostics;
+using FastChessGui.Models;
 using FastChessGui.Services;
 using FastChessGui.Session;
 using FastChessGui.Themes;
@@ -29,6 +30,7 @@ public partial class MainPage : ContentPage
     bool analysisLoaded;
     bool playLoaded;
     bool watchOn;
+    bool watchShown;
     bool watchALoaded;
     bool watchBLoaded;
     bool watchThinking;
@@ -36,8 +38,14 @@ public partial class MainPage : ContentPage
     bool engineThinking;
     bool localGameOver;
     bool clockRunning;
-    int whiteMs = 300_000;
-    int blackMs = 300_000;
+    int whiteMs = 5000;
+    int blackMs = 5000;
+    TimeControlSpec tcSpec = TimeControlSpec.Default;
+    string playAsChoice = "White";
+    Side playerSide = Side.White;
+    long lastClockTickTicks;
+    bool pickerInitializing;
+    List<PgnGame> pendingPgnGames = new();
 
     public MainPage()
     {
@@ -54,6 +62,12 @@ public partial class MainPage : ContentPage
         MultiPvPicker.ItemsSource = new List<string> { "1", "2", "3", "4" };
         MultiPvPicker.SelectedItem = "1";
         ArrowsSwitch.IsToggled = vm.ShowPvArrows;
+        pickerInitializing = true;
+        TcPicker.ItemsSource = TimeControlSpec.Presets.Concat(new[] { "Custom…" }).ToList();
+        TcPicker.SelectedItem = tcSpec.Raw;
+        PlayAsPicker.ItemsSource = new[] { "White", "Black", "Random" };
+        PlayAsPicker.SelectedItem = playAsChoice;
+        pickerInitializing = false;
 
         vm.Themes.Changed += (_, _) => ApplyTheme();
         vm.PropertyChanged += (_, e) => SyncLabel(e.PropertyName);
@@ -80,7 +94,7 @@ public partial class MainPage : ContentPage
         if (clockTimer is null)
         {
             clockTimer = Dispatcher.CreateTimer();
-            clockTimer.Interval = TimeSpan.FromSeconds(1);
+            clockTimer.Interval = TimeSpan.FromMilliseconds(100);
             clockTimer.Tick += (_, _) => TickClock();
             clockTimer.Start();
         }
@@ -147,8 +161,16 @@ public partial class MainPage : ContentPage
             Board.InvalidateSurface();
             EvalBar.InvalidateSurface();
             SyncAllLabels();
-            if (st.GameOver) clockRunning = false;
-            else if (grew && !watchOn) clockRunning = true;
+            if (grew && !st.GameOver && tcSpec.IsClock)
+            {
+                var mover = vm.State.SideToMove == Side.White ? Side.Black : Side.White;
+                AddIncrement(mover);
+                StartClock();
+            }
+            else if (st.GameOver)
+            {
+                clockRunning = false;
+            }
             if (grew)
             {
                 var afterPieces = vm.State.PieceCount();
@@ -174,7 +196,7 @@ public partial class MainPage : ContentPage
             session = s;
             await s.SetPositionAsync();
             sessionReady = true;
-            clockRunning = false;
+            ResetClocksForTc();
             vm.SetStatus("Connected to fastchess --gui.");
             SyncAllLabels();
             RefreshHistory();
@@ -247,7 +269,7 @@ public partial class MainPage : ContentPage
         EngineBar.BackgroundColor = panel;
         EngineBar.Stroke = new SolidColorBrush(border);
 
-        foreach (var caption in new[] { EngineCaption, MultiPvCaption, AutoReplyCaption, OpponentCaption, ArrowsCaption, ThemeCaption })
+        foreach (var caption in new[] { EngineCaption, MultiPvCaption, AutoReplyCaption, OpponentCaption, ArrowsCaption, ThemeCaption, TcCaption, PlayAsCaption })
             caption.TextColor = muted;
 
         foreach (var bar in new[] { TopPlayerBar, BottomPlayerBar })
@@ -291,7 +313,7 @@ public partial class MainPage : ContentPage
         WatchButton.BackgroundColor = watchOn ? accent : card;
         WatchButton.TextColor = watchOn ? accentText : text;
 
-        foreach (var p in new[] { EnginePicker, OpponentPicker, MultiPvPicker, ThemePicker })
+        foreach (var p in new[] { EnginePicker, OpponentPicker, MultiPvPicker, ThemePicker, TcPicker, PlayAsPicker })
         {
             p.BackgroundColor = card;
             p.TextColor = text;
@@ -301,6 +323,16 @@ public partial class MainPage : ContentPage
 
         FenEntry.BackgroundColor = card;
         FenEntry.TextColor = text;
+        CustomTcEntry.BackgroundColor = card;
+        CustomTcEntry.TextColor = text;
+        CustomTcEntry.PlaceholderColor = muted;
+        PgnPickerCard.BackgroundColor = panel;
+        PgnPickerCard.Stroke = new SolidColorBrush(border);
+        PgnPickerTitle.TextColor = text;
+        PgnCancelButton.BackgroundColor = card;
+        PgnCancelButton.TextColor = text;
+        if (PgnPickerOverlay.IsVisible)
+            RefreshPgnPickerRows();
         StatusBar.BackgroundColor = panel;
         StatusBar.Stroke = new SolidColorBrush(border);
         FooterLabel.TextColor = muted;
@@ -350,15 +382,13 @@ public partial class MainPage : ContentPage
 
     string EngineName() => EnginePicker.SelectedItem as string ?? "Engine";
 
-    string WhiteName() => watchOn
+    string WhiteName() => watchOn || watchShown
         ? (EnginePicker.SelectedItem as string ?? "Engine A")
-        : autoReply ? "Human"
-        : (engineThinking && vm.State.SideToMove == Side.White ? $"{EngineName()} (W)" : "White");
+        : playerSide == Side.White ? "Human" : EngineName();
 
-    string BlackName() => watchOn
+    string BlackName() => watchOn || watchShown
         ? (OpponentPicker.SelectedItem as string ?? "Engine B")
-        : autoReply ? EngineName()
-        : (engineThinking && vm.State.SideToMove == Side.Black ? $"{EngineName()} (B)" : "Black");
+        : playerSide == Side.Black ? "Human" : EngineName();
 
     static string CapturedGlyphs(IReadOnlyList<PieceKind> list, bool capturedWhitePieces)
     {
@@ -406,16 +436,26 @@ public partial class MainPage : ContentPage
     void UpdateClocks()
     {
         var topIsWhite = vm.Flipped; // matches player bars: Black top by default
-        TopClockLabel.Text = FormatClock(topIsWhite ? whiteMs : blackMs);
-        BottomClockLabel.Text = FormatClock(topIsWhite ? blackMs : whiteMs);
+        if (tcSpec.IsClock)
+        {
+            TopClockLabel.Text = FormatClock(topIsWhite ? whiteMs : blackMs);
+            BottomClockLabel.Text = FormatClock(topIsWhite ? blackMs : whiteMs);
+        }
+        else
+        {
+            TopClockLabel.Text = tcSpec.ClockLabel;
+            BottomClockLabel.Text = tcSpec.ClockLabel;
+        }
         var t = vm.Theme;
-        var topActive = vm.State.SideToMove == (topIsWhite ? Side.White : Side.Black);
+        var over = vm.GameOver || localGameOver;
+        var topActive = !over && vm.State.SideToMove == (topIsWhite ? Side.White : Side.Black);
+        var bottomActive = !over && !topActive;
         var border = new SolidColorBrush(Color.FromArgb(t.Border));
         var accent = new SolidColorBrush(Color.FromArgb(t.Accent));
         TopClockCard.Stroke = topActive ? accent : border;
-        BottomClockCard.Stroke = topActive ? border : accent;
+        BottomClockCard.Stroke = bottomActive ? accent : border;
         TopClockCard.StrokeThickness = topActive ? 2.5 : 1;
-        BottomClockCard.StrokeThickness = topActive ? 1 : 2.5;
+        BottomClockCard.StrokeThickness = bottomActive ? 2.5 : 1;
         TopClockLabel.TextColor = Color.FromArgb(t.Text);
         BottomClockLabel.TextColor = Color.FromArgb(t.Text);
     }
@@ -588,6 +628,7 @@ public partial class MainPage : ContentPage
     async Task TryHumanMoveAsync(string from, string to)
     {
         if (!CanPlay()) { Board.InvalidateSurface(); return; }
+        watchShown = false;
         var candidates = vm.LegalMoves.Where(m => m.StartsWith(from + to, StringComparison.Ordinal)).ToList();
         if (candidates.Count == 0)
         {
@@ -616,7 +657,7 @@ public partial class MainPage : ContentPage
                 vm.SetStatus($"{vm.History[^1].San} played.");
             Board.InvalidateSurface();
             if (analysisOn) await RestartAnalysisAsync();
-            if (autoReply && !vm.GameOver && !localGameOver)
+            if (autoReply && vm.State.SideToMove != playerSide && !vm.GameOver && !localGameOver)
                 await EngineMoveAsync();
         }
         catch (Exception ex)
@@ -757,6 +798,8 @@ public partial class MainPage : ContentPage
         autoReply = e.Value;
         UpdatePlayerBars();
         vm.SetStatus(autoReply ? "Auto engine reply is on." : "Auto engine reply is off.");
+        if (autoReply)
+            _ = MaybeAutoEngineMoveAsync();
     }
 
     void OnArrowsToggled(object? sender, ToggledEventArgs e)
@@ -777,13 +820,28 @@ public partial class MainPage : ContentPage
         vm.SetStatus("Engine thinking…");
         try
         {
-            await session.EngineGoAsync("play", movetimeMs: 1000);
+            if (tcSpec.IsClock) StartClock();
+            await GoForEngineAsync("play");
         }
         catch (Exception ex)
         {
             engineThinking = false;
             vm.SetStatus($"Engine error: {ex.Message}");
         }
+    }
+
+    // Shared real-TC go for Human-vs-Engine play and Engine-vs-Engine watch:
+    // clock TC passes wtime/btime/winc/binc, fixed TC passes nodes or movetime.
+    async Task GoForEngineAsync(string engineId, int? multiPv = null)
+    {
+        if (session is null) return;
+        if (tcSpec.IsClock)
+            await session.EngineGoAsync(engineId, multiPv: multiPv, wtime: whiteMs, btime: blackMs,
+                winc: tcSpec.IncrementMs, binc: tcSpec.IncrementMs);
+        else if (tcSpec.Kind == TimeControlKind.Nodes)
+            await session.EngineGoAsync(engineId, nodes: tcSpec.FixedLimit, multiPv: multiPv);
+        else
+            await session.EngineGoAsync(engineId, movetimeMs: tcSpec.FixedLimit, multiPv: multiPv);
     }
 
     async void OnMoveNowClicked(object? sender, EventArgs e)
@@ -806,7 +864,7 @@ public partial class MainPage : ContentPage
                 if (watchOn && !vm.GameOver)
                     await WatchNextAsync();
                 else if (vm.GameOver)
-                    await StopWatchAsync("Game finished.");
+                    await StopWatchAsync($"Watch finished: {vm.Result}.");
             }
             catch (Exception ex)
             {
@@ -887,11 +945,14 @@ public partial class MainPage : ContentPage
             await session.EngineNewGameAsync("engineB");
             await session.SetPositionAsync();
             localGameOver = false;
-            clockRunning = false;
+            ResetClocksForTc();
             watchOn = true;
+            watchShown = true;
             WatchButton.Text = "Stop watch";
             ApplyTheme();
             UpdatePlayerBars();
+            UpdateClocks();
+            if (tcSpec.IsClock) StartClock();
             vm.SetStatus($"Watching {white} (White) vs {black} (Black)…");
             await WatchNextAsync();
         }
@@ -903,13 +964,13 @@ public partial class MainPage : ContentPage
 
     async Task WatchNextAsync()
     {
-        if (!watchOn || session is null || vm.GameOver || watchThinking)
+        if (!watchOn || session is null || vm.GameOver || localGameOver || watchThinking)
             return;
         var engineId = vm.State.SideToMove == Side.White ? "engineA" : "engineB";
         watchThinking = true;
         try
         {
-            await session.EngineGoAsync(engineId, movetimeMs: 500);
+            await GoForEngineAsync(engineId);
         }
         catch (Exception ex)
         {
@@ -931,7 +992,8 @@ public partial class MainPage : ContentPage
             try { if (watchBLoaded) await session.EngineStopAsync("engineB"); } catch { }
         }
         vm.SetStatus(message);
-        clockRunning = sessionReady && !vm.GameOver && !localGameOver && !watchOn && vm.History.Count > 0;
+        clockRunning = tcSpec.IsClock && sessionReady && !vm.GameOver && !localGameOver && !watchOn && vm.History.Count > 0;
+        if (clockRunning) lastClockTickTicks = Stopwatch.GetTimestamp();
         UpdatePlayerBars();
         UpdateClocks();
     }
@@ -944,17 +1006,21 @@ public partial class MainPage : ContentPage
         try
         {
             await StopActivePlayAndWatchAsync();
+            watchShown = false;
             await session.SetPositionAsync();
             localGameOver = false;
-            clockRunning = false;
-            whiteMs = blackMs = 300_000;
             lastHistoryCount = 0;
+            if (playAsChoice == "Random")
+                playerSide = ResolveHumanSide();
+            ResetClocksForTc();
             vm.ResetAnalysis();
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
             vm.SetStatus("New game.");
             UpdatePlayerBars();
             UpdateClocks();
+            if (!watchOn && playerSide == Side.Black && EnginePicker.SelectedItem is not null && !localGameOver)
+                await EngineMoveAsync();
         }
         catch (Exception ex) { vm.SetStatus(ex.Message); }
     }
@@ -1000,12 +1066,16 @@ public partial class MainPage : ContentPage
         try
         {
             await StopActivePlayAndWatchAsync();
+            watchShown = false;
             var start = vm.StartFen == StartPos ? null : vm.StartFen;
             await session.SetPositionAsync(start, moves);
             localGameOver = false;
-            clockRunning = !vm.GameOver && !watchOn && vm.History.Count > 0;
+            clockRunning = tcSpec.IsClock && !vm.GameOver && !watchOn && vm.History.Count > 0;
+            if (clockRunning) lastClockTickTicks = Stopwatch.GetTimestamp();
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
+            UpdatePlayerBars();
+            UpdateClocks();
             vm.SetStatus($"Took back {remove} plies.");
         }
         catch (Exception ex) { vm.SetStatus(ex.Message); }
@@ -1015,6 +1085,7 @@ public partial class MainPage : ContentPage
     {
         if (!sessionReady || vm.GameOver || localGameOver) return;
         await StopActivePlayAndWatchAsync();
+        watchShown = false;
         localGameOver = true;
         clockRunning = false;
         vm.SetStatus("You resigned.");
@@ -1029,14 +1100,85 @@ public partial class MainPage : ContentPage
             var result = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Open PGN" });
             if (result is null) return;
             var pgn = await File.ReadAllTextAsync(result.FullPath);
-            await StopActivePlayAndWatchAsync();
-            await session.ImportPgnAsync(pgn);
-            localGameOver = false;
-            if (playLoaded) await session.EngineNewGameAsync("play");
-            if (analysisOn) await RestartAnalysisAsync();
-            vm.SetStatus($"Loaded PGN: {result.FileName}");
+            var games = PgnSplitter.Split(pgn);
+            if (games.Count > 1)
+            {
+                pendingPgnGames = games.ToList();
+                PgnPickerTitle.Text = $"Open PGN: {result.FileName} — choose a game ({games.Count} found)";
+                RefreshPgnPickerRows();
+                PgnPickerOverlay.IsVisible = true;
+                vm.SetStatus($"{games.Count} games in {result.FileName} — choose one to load.");
+                return;
+            }
+            await ImportPgnTextAsync(pgn, result.FileName);
         }
         catch (Exception ex) { vm.SetStatus($"PGN import failed: {ex.Message}"); }
+    }
+
+    async Task ImportPgnTextAsync(string pgn, string label)
+    {
+        if (session is null || !sessionReady) return;
+        try
+        {
+            await StopActivePlayAndWatchAsync();
+            watchShown = false;
+            await session.ImportPgnAsync(pgn);
+            localGameOver = false;
+            lastHistoryCount = vm.History.Count;
+            ResetClocksForTc();
+            if (playLoaded) await session.EngineNewGameAsync("play");
+            if (analysisOn) await RestartAnalysisAsync();
+            UpdatePlayerBars();
+            UpdateClocks();
+            vm.SetStatus($"Loaded PGN: {label}");
+        }
+        catch (Exception ex) { vm.SetStatus($"PGN import failed: {ex.Message}"); }
+    }
+
+    void RefreshPgnPickerRows()
+    {
+        var t = vm.Theme;
+        var card = Color.FromArgb(t.Card);
+        var text = Color.FromArgb(t.Text);
+        PgnGamesList.Children.Clear();
+        foreach (var g in pendingPgnGames)
+        {
+            var ev = string.IsNullOrWhiteSpace(g.Event) ? string.Empty : $"{g.Event} · ";
+            var round = string.IsNullOrWhiteSpace(g.Round) ? string.Empty : $"Round {g.Round} · ";
+            var button = new Button
+            {
+                Text = $"#{g.Index}  {ev}{round}{g.White} vs {g.Black} · {g.Result}",
+                FontSize = 12,
+                HeightRequest = 32,
+                MinimumHeightRequest = 32,
+                Padding = new Thickness(10, 0),
+                CornerRadius = 6,
+                HorizontalOptions = LayoutOptions.Fill,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                BackgroundColor = card,
+                TextColor = text,
+                CommandParameter = g.Index,
+            };
+            button.Clicked += OnPgnGameClicked;
+            PgnGamesList.Children.Add(button);
+        }
+    }
+
+    async void OnPgnGameClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { CommandParameter: int index })
+            return;
+        var game = pendingPgnGames.FirstOrDefault(g => g.Index == index);
+        if (game is null)
+            return;
+        PgnPickerOverlay.IsVisible = false;
+        await ImportPgnTextAsync(game.RawPgn, $"game #{game.Index} ({game.White} vs {game.Black})");
+    }
+
+    void OnPgnPickerCancel(object? sender, EventArgs e)
+    {
+        PgnPickerOverlay.IsVisible = false;
+        vm.SetStatus("PGN selection cancelled.");
     }
 
     async void OnSavePgnClicked(object? sender, EventArgs e)
@@ -1071,13 +1213,14 @@ public partial class MainPage : ContentPage
         try
         {
             await StopActivePlayAndWatchAsync();
+            watchShown = false;
             await session.SetPositionAsync(fen);
             localGameOver = false;
-            clockRunning = false;
-            whiteMs = blackMs = 300_000;
             lastHistoryCount = 0;
+            ResetClocksForTc();
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
+            UpdatePlayerBars();
             UpdateClocks();
             vm.SetStatus("Position set from FEN.");
         }
@@ -1089,6 +1232,148 @@ public partial class MainPage : ContentPage
         if (ThemePicker.SelectedItem is string name)
             vm.Themes.Apply(name);
         ApplyTheme();
+    }
+
+    // --- time control / play as / clocks -------------------------------------
+
+    async void OnTcPicked(object? sender, EventArgs e)
+    {
+        if (pickerInitializing)
+            return;
+        if (TcPicker.SelectedItem is not string choice)
+            return;
+        if (choice == "Custom…")
+        {
+            CustomTcEntry.IsVisible = true;
+            CustomTcEntry.Text = tcSpec.Raw;
+            return;
+        }
+        CustomTcEntry.IsVisible = false;
+        if (TimeControlSpec.TryParse(choice, out var spec))
+        {
+            tcSpec = spec;
+            ResetClocksForTc();
+            UpdateClocks();
+            UpdatePlayerBars();
+            await MaybeAutoEngineMoveAsync();
+            vm.SetStatus($"Time control: {spec.Raw}.");
+        }
+    }
+
+    void OnCustomTcChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (pickerInitializing)
+            return;
+        var text = e.NewTextValue?.Trim();
+        if (string.IsNullOrEmpty(text))
+            return;
+        if (TimeControlSpec.TryParse(text, out var spec))
+        {
+            tcSpec = spec;
+            ResetClocksForTc();
+            UpdateClocks();
+            vm.SetStatus($"Time control: {spec.Raw}.");
+        }
+        else
+        {
+            vm.SetStatus($"Invalid time control '{text}' (use 3+2, 0:30+1, movetime=1000, nodes=400).");
+        }
+    }
+
+    void OnCustomTcCompleted(object? sender, EventArgs e)
+    {
+        if (TimeControlSpec.TryParse(CustomTcEntry.Text, out var spec))
+        {
+            tcSpec = spec;
+            ResetClocksForTc();
+            UpdateClocks();
+            vm.SetStatus($"Time control: {spec.Raw}.");
+        }
+    }
+
+    void OnPlayAsPicked(object? sender, EventArgs e)
+    {
+        if (pickerInitializing)
+            return;
+        playAsChoice = PlayAsPicker.SelectedItem as string ?? "White";
+        playerSide = ResolveHumanSide();
+        UpdatePlayerBars();
+        vm.SetStatus(playAsChoice == "Random"
+            ? $"Play as Random → {(playerSide == Side.White ? "White" : "Black")}."
+            : $"Playing as {playAsChoice}.");
+        if (playAsChoice != "Random")
+            _ = MaybeAutoEngineMoveAsync();
+    }
+
+    Side ResolveHumanSide()
+    {
+        if (playAsChoice == "Black")
+            return Side.Black;
+        if (playAsChoice == "Random")
+            return Random.Shared.Next(2) == 0 ? Side.White : Side.Black;
+        return Side.White;
+    }
+
+    async Task MaybeAutoEngineMoveAsync()
+    {
+        if (!autoReply || watchOn || engineThinking || localGameOver || vm.GameOver ||
+            !sessionReady || session is null)
+            return;
+        if (vm.State.SideToMove != playerSide)
+            await EngineMoveAsync();
+    }
+
+    void ResetClocksForTc()
+    {
+        whiteMs = blackMs = tcSpec.IsClock ? tcSpec.InitialMs : 0;
+        clockRunning = false;
+        lastClockTickTicks = Stopwatch.GetTimestamp();
+    }
+
+    void StartClock()
+    {
+        if (!tcSpec.IsClock)
+        {
+            clockRunning = false;
+            return;
+        }
+        lastClockTickTicks = Stopwatch.GetTimestamp();
+        clockRunning = true;
+    }
+
+    void AddIncrement(Side mover)
+    {
+        if (!tcSpec.IsClock)
+            return;
+        if (mover == Side.White)
+            whiteMs = (int)Math.Min(int.MaxValue, (long)whiteMs + tcSpec.IncrementMs);
+        else
+            blackMs = (int)Math.Min(int.MaxValue, (long)blackMs + tcSpec.IncrementMs);
+    }
+
+    async Task FlagAsync(Side loser)
+    {
+        if (localGameOver || vm.GameOver)
+            return;
+        localGameOver = true;
+        clockRunning = false;
+        var msg = loser == Side.White ? "White lost on time." : "Black lost on time.";
+        if (watchOn)
+        {
+            await StopActivePlayAndWatchAsync();
+            vm.SetStatus(msg + " Watch stopped.");
+        }
+        else
+        {
+            if (engineThinking && session is not null)
+            {
+                engineThinking = false;
+                try { await session.EngineStopAsync("play"); } catch { }
+            }
+            vm.SetStatus(msg);
+        }
+        UpdatePlayerBars();
+        UpdateClocks();
     }
 
     // --- console / sound / clocks -------------------------------------------
@@ -1118,22 +1403,40 @@ public partial class MainPage : ContentPage
 
     void TickClock()
     {
-        if (!pageVisible || !clockRunning || watchOn || !sessionReady || vm.GameOver || localGameOver || vm.BoardState is null)
+        if (!pageVisible)
+        {
+            lastClockTickTicks = Stopwatch.GetTimestamp();
             return;
-        if (vm.State.SideToMove == Side.White) whiteMs = Math.Max(0, whiteMs - 1000);
-        else blackMs = Math.Max(0, blackMs - 1000);
-        if (whiteMs == 0 || blackMs == 0)
+        }
+        if (!tcSpec.IsClock || !clockRunning || !sessionReady || vm.GameOver || localGameOver || vm.BoardState is null)
+            return;
+        var now = Stopwatch.GetTimestamp();
+        var elapsedMs = (now - lastClockTickTicks) * 1000.0 / Stopwatch.Frequency;
+        lastClockTickTicks = now;
+        if (elapsedMs < 1.0)
+            return;
+        if (elapsedMs > 500.0)
+            elapsedMs = 500.0; // avoid a huge jump after a UI stall
+        var delta = (int)Math.Round(elapsedMs);
+        if (vm.State.SideToMove == Side.White)
+            whiteMs = Math.Max(0, whiteMs - delta);
+        else
+            blackMs = Math.Max(0, blackMs - delta);
+        UpdateClocks();
+        if (whiteMs <= 0 || blackMs <= 0)
         {
             clockRunning = false;
-            localGameOver = true;
-            vm.SetStatus(whiteMs == 0 ? "White lost on time." : "Black lost on time.");
+            _ = FlagAsync(whiteMs <= 0 ? Side.White : Side.Black);
         }
-        UpdateClocks();
     }
 
+    // m:ss above 20s, m:ss.t under 20s (e.g. 0:19.9).
     static string FormatClock(int ms)
     {
-        var total = ms / 1000;
+        var clamped = Math.Max(0, ms);
+        if (clamped < 20_000)
+            return $"{clamped / 60_000}:{(clamped % 60_000) / 1000:00}.{clamped % 1000 / 100}";
+        var total = clamped / 1000;
         return $"{total / 60}:{total % 60:D2}";
     }
 }

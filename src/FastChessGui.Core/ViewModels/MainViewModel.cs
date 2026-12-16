@@ -123,6 +123,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public void SetStatus(string text) => StatusText = text;
 
+    // Live tournament watch: score is already White POV (-events contract),
+    // and only the primary PV arrow is shown for the side to move.
+    public void ApplyWatchInfo(string? engine, UciScore? score, int depth, long? nodes,
+        IReadOnlyList<string> pv)
+    {
+        EvalText = score is null ? "+0.00" : FormatScoreWhitePov(score, Side.White);
+        var label = string.IsNullOrEmpty(engine) ? "Waiting for engines…" : engine!;
+        if (depth > 0) label += $" · depth {depth}";
+        if (nodes is > 0) label += $" · {nodes.Value / 1000} kn";
+        if (pv.Count > 0) label += $" · {string.Join(' ', pv.Take(6))}";
+        EngineText = label;
+        arrows.Clear();
+        var arrow = BoardArrows.FromPv(1, pv);
+        if (arrow is not null) arrows[1] = arrow;
+        OnPropertyChanged(nameof(Arrows));
+    }
+
     public void ResetAnalysis()
     {
         analysisLines.Clear();

@@ -38,7 +38,8 @@ public sealed record MoveMade(
     int Depth,
     IReadOnlyList<string> Pv,
     long? Wtime = null,
-    long? Btime = null) : FastChessEvent;
+    long? Btime = null,
+    string San = "") : FastChessEvent;
 
 public sealed record ThinkingUpdate(
     int Game,
@@ -49,7 +50,9 @@ public sealed record ThinkingUpdate(
     string? Bound,
     int Depth,
     IReadOnlyList<string> Pv,
-    int MultiPv = 1) : FastChessEvent;
+    int MultiPv = 1,
+    long? Nodes = null,
+    long? Nps = null) : FastChessEvent;
 
 public sealed record GameFinished(
     int Game,

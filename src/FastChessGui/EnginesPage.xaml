@@ -4,6 +4,7 @@
              x:Class="FastChessGui.EnginesPage"
              Title="Engine Manager"
              Shell.NavBarIsVisible="False">
+    <Grid>
     <Grid RowDefinitions="Auto,*" Padding="10,8" RowSpacing="6">
         <VerticalStackLayout Grid.Row="0" Spacing="6">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -64,6 +65,7 @@
                     <HorizontalStackLayout Spacing="6">
                         <Button x:Name="SaveButton" Text="Save engine" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnSave" />
                         <Button x:Name="TestButton" Text="Discover &amp; Test" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnTest" />
+                        <Button x:Name="ComplianceButton" Text="Full compliance" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnRunCompliance" />
                         <Button x:Name="DeleteButton" Text="Delete selected" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnDelete" />
                     </HorizontalStackLayout>
                     <Label x:Name="StatusLabel" FontSize="11" />
@@ -89,5 +91,22 @@
                 </CollectionView>
             </Border>
         </Grid>
+    </Grid>
+
+    <!-- Full compliance output overlay (fastchess compliance check) -->
+    <Grid x:Name="ComplianceOverlay" IsVisible="False" BackgroundColor="#B0000000" Padding="30">
+        <Border x:Name="ComplianceCard" StrokeThickness="1" Padding="10" HorizontalOptions="Center" VerticalOptions="Center" WidthRequest="820" MaximumHeightRequest="620">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="10" />
+            </Border.StrokeShape>
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                <Label x:Name="ComplianceTitle" FontSize="15" FontAttributes="Bold" />
+                <ScrollView Grid.Row="1">
+                    <Label x:Name="ComplianceOutputLabel" FontFamily="Consolas" FontSize="11" LineBreakMode="WordWrap" />
+                </ScrollView>
+                <Button Grid.Row="2" x:Name="ComplianceCloseButton" Text="Close" FontSize="12" HeightRequest="30" MinimumHeightRequest="30" Padding="14,0" HorizontalOptions="End" Clicked="OnCloseCompliance" />
+            </Grid>
+        </Border>
+    </Grid>
     </Grid>
 </ContentPage>

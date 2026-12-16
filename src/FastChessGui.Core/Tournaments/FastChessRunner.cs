@@ -142,7 +142,7 @@ public sealed class FastChessRunner : IAsyncDisposable
                     Int(root, "game"), Int(root, "ply"), Str(root, "side"), Str(root, "engine"),
                     Str(root, "move"), Bool(root, "legal"), Str(root, "fen"),
                     Score(root), Int(root, "depth"), Strings(root, "pv"),
-                    LongNull(root, "wtime"), LongNull(root, "btime")),
+                    LongNull(root, "wtime"), LongNull(root, "btime"), Str(root, "san")),
                 "thinking" => Thinking(root),
                 "game_finished" => new GameFinished(
                     Int(root, "game"), Str(root, "result"), Str(root, "termination"),
@@ -163,7 +163,7 @@ public sealed class FastChessRunner : IAsyncDisposable
         return new ThinkingUpdate(
             Int(root, "game"), Int(root, "ply"), Str(root, "side"), Str(root, "engine"),
             score, Bound(root), Int(root, "depth"), Strings(root, "pv"),
-            Math.Max(1, Int(root, "multipv")));
+            Math.Max(1, Int(root, "multipv")), LongNull(root, "nodes"), LongNull(root, "nps"));
     }
 
     static StandingsUpdate Standings(JsonElement root)

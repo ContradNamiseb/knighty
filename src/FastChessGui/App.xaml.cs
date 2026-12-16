@@ -13,7 +13,38 @@ public partial class App : Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		var window = new Window(new AppShell()) { Title = "FastChess GUI" };
+		var window = new Window(new AppShell())
+		{
+			Title = "FastChess GUI",
+			TitleBar = new TitleBar
+			{
+				Title = "FastChess GUI",
+				Icon = ImageSource.FromFile(Path.Combine(AppContext.BaseDirectory, "appicon.png")),
+				BackgroundColor = Color.FromArgb("#060612"),
+				ForegroundColor = Color.FromArgb("#dfe4f0"),
+			},
+		};
+#if WINDOWS
+		// Taskbar / Alt-Tab icon for unpackaged WinUI; the title bar icon itself
+		// comes from TitleBar.Icon above.
+		window.HandlerChanged += (_, _) =>
+		{
+			try
+			{
+				if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window nativeWindow &&
+				    nativeWindow.AppWindow is { } appWindow)
+				{
+					var iconPath = Path.Combine(AppContext.BaseDirectory, "appicon.ico");
+					if (File.Exists(iconPath))
+						appWindow.SetIcon(iconPath);
+				}
+			}
+			catch
+			{
+				// Icon is cosmetic; never block startup.
+			}
+		};
+#endif
 		try
 		{
 			// Open at ~92% of the logical display so the board is comfortable on

@@ -8,17 +8,29 @@
     <Grid x:Name="Root" RowDefinitions="Auto,*,Auto,Auto" Padding="6,4" RowSpacing="4">
         <!-- 2-tier top chrome -->
         <VerticalStackLayout Grid.Row="0" Spacing="4">
-            <HorizontalStackLayout x:Name="PrimaryBar" Spacing="4">
-                <Button x:Name="NewButton" Text="New Game" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnNewClicked" />
-                <Button x:Name="AnalyzeButton" Text="Analyze" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnAnalyzeClicked" />
-                <Button x:Name="TournamentButton" Text="Tournament" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnTournamentClicked" />
-                <Button x:Name="EnginesButton" Text="Engines…" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnEnginesClicked" />
-                <Button x:Name="FlipButton" Text="Flip" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnFlipClicked" />
-                <Button x:Name="ConsoleButton" Text="Console" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnConsoleClicked" />
-                <Button x:Name="SoundButton" Text="Sound: On" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnSoundClicked" />
-                <Label x:Name="ThemeCaption" Text="Theme" FontSize="11" VerticalOptions="Center" Margin="6,0,0,0" />
-                <Picker x:Name="ThemePicker" FontSize="11" WidthRequest="112" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnThemePicked" />
-            </HorizontalStackLayout>
+            <Grid x:Name="PrimaryBar" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout Spacing="4">
+                        <Button x:Name="NewButton" Text="New Game" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnNewClicked" />
+                        <Button x:Name="AnalyzeButton" Text="Analyze" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnAnalyzeClicked" />
+                        <Button x:Name="TournamentButton" Text="Tournament" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnTournamentClicked" />
+                        <Button x:Name="EnginesButton" Text="Engines…" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnEnginesClicked" />
+                        <Button x:Name="FlipButton" Text="Flip" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnFlipClicked" />
+                        <Button x:Name="ConsoleButton" Text="Console" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnConsoleClicked" />
+                        <Button x:Name="SoundButton" Text="Sound: On" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" CornerRadius="16" Clicked="OnSoundClicked" />
+                        <Label x:Name="ThemeCaption" Text="Theme" FontSize="11" VerticalOptions="Center" Margin="6,0,0,0" />
+                        <Picker x:Name="ThemePicker" FontSize="11" WidthRequest="112" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnThemePicked" />
+                    </HorizontalStackLayout>
+                </ScrollView>
+                <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                    <Label x:Name="TcCaption" Text="TC" FontSize="11" VerticalOptions="Center" />
+                    <Picker x:Name="TcPicker" FontSize="11" WidthRequest="106" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnTcPicked" />
+                    <Entry x:Name="CustomTcEntry" IsVisible="False" Placeholder="3+2" FontSize="11" WidthRequest="82" HeightRequest="32"
+                           IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" TextChanged="OnCustomTcChanged" Completed="OnCustomTcCompleted" />
+                    <Label x:Name="PlayAsCaption" Text="Play as" FontSize="11" VerticalOptions="Center" />
+                    <Picker x:Name="PlayAsPicker" FontSize="11" WidthRequest="90" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnPlayAsPicked" />
+                </HorizontalStackLayout>
+            </Grid>
 
             <Border x:Name="EngineBar" StrokeThickness="1" Padding="6,2">
                 <Border.StrokeShape>
@@ -177,5 +189,21 @@
                 <Label x:Name="ConsoleLabel" FontFamily="Consolas" FontSize="11" />
             </ScrollView>
         </Border>
+
+        <!-- Multi-game PGN picker overlay (shown when a PGN file has >1 game) -->
+        <Grid x:Name="PgnPickerOverlay" IsVisible="False" Grid.Row="0" Grid.RowSpan="4" BackgroundColor="#B0000000" Padding="30">
+            <Border x:Name="PgnPickerCard" StrokeThickness="1" Padding="10" HorizontalOptions="Center" VerticalOptions="Center" WidthRequest="780" MaximumHeightRequest="560">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="10" />
+                </Border.StrokeShape>
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                    <Label x:Name="PgnPickerTitle" FontSize="15" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                    <ScrollView Grid.Row="1">
+                        <VerticalStackLayout x:Name="PgnGamesList" Spacing="3" />
+                    </ScrollView>
+                    <Button Grid.Row="2" x:Name="PgnCancelButton" Text="Cancel" FontSize="12" HeightRequest="30" MinimumHeightRequest="30" Padding="14,0" HorizontalOptions="End" Clicked="OnPgnPickerCancel" />
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </ContentPage>

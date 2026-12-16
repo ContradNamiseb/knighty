@@ -66,13 +66,17 @@ public partial class EnginesPage : ContentPage
                 e.TextColor = text;
                 e.PlaceholderColor = muted;
             }
-            foreach (var b in new[] { BackButton, BrowsePathButton, BrowseDirButton, ResetOptionsButton, DeleteButton, TestButton })
+            foreach (var b in new[] { BackButton, BrowsePathButton, BrowseDirButton, ResetOptionsButton, DeleteButton, TestButton, ComplianceButton, ComplianceCloseButton })
             {
                 b.BackgroundColor = card;
                 b.TextColor = text;
             }
             SaveButton.BackgroundColor = Color.FromArgb(t.Accent);
             SaveButton.TextColor = Color.FromArgb(t.AccentText);
+            ComplianceCard.BackgroundColor = panel;
+            ComplianceCard.Stroke = border;
+            ComplianceTitle.TextColor = text;
+            ComplianceOutputLabel.TextColor = text;
             RebuildOptionRows();
         }
         catch { }
@@ -459,6 +463,60 @@ public partial class EnginesPage : ContentPage
         ShowRaw(null);
         RefreshList();
         StatusLabel.Text = $"Deleted '{name}'.";
+    }
+
+    void OnCloseCompliance(object? sender, EventArgs e)
+    {
+        ComplianceOverlay.IsVisible = false;
+    }
+
+    async void OnRunCompliance(object? sender, EventArgs e)
+    {
+        var name = NameEntry.Text?.Trim();
+        var path = PathEntry.Text?.Trim();
+        if (string.IsNullOrEmpty(path))
+        {
+            StatusLabel.Text = "Path is required.";
+            return;
+        }
+        var fastchess = FastChessLocator.Find();
+        if (fastchess is null)
+        {
+            StatusLabel.Text = "fastchess.exe not found (set FASTCHESS_PATH or build the fork).";
+            return;
+        }
+        ComplianceButton.IsEnabled = false;
+        StatusLabel.Text = "Running fastchess --compliance…";
+        try
+        {
+            var result = await ComplianceRunner.RunAsync(fastchess, path, ArgsEntry.Text, timeoutMs: 90_000);
+            compliant = result.Passed;
+            var key = !string.IsNullOrEmpty(name) ? name : selected?.Name;
+            if (!string.IsNullOrEmpty(key) && registry.Find(key) is { } existing)
+            {
+                registry.AddOrUpdate(existing with { Compliant = result.Passed });
+                selected = registry.Find(key);
+                RefreshList();
+            }
+            StatusLabel.Text = result.Passed
+                ? $"Full compliance passed for '{key ?? Path.GetFileName(path)}'."
+                : result.TimedOut
+                    ? "Full compliance timed out."
+                    : $"Full compliance failed (exit {result.ExitCode}).";
+            ComplianceTitle.Text = result.Passed
+                ? "Full compliance — PASSED"
+                : result.TimedOut ? "Full compliance — TIMED OUT" : "Full compliance — FAILED";
+            ComplianceOutputLabel.Text = string.IsNullOrWhiteSpace(result.Output) ? "(no output)" : result.Output;
+            ComplianceOverlay.IsVisible = true;
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = $"Compliance FAILED: {ex.Message}";
+        }
+        finally
+        {
+            ComplianceButton.IsEnabled = true;
+        }
     }
 
     async void OnTest(object? sender, EventArgs e)
