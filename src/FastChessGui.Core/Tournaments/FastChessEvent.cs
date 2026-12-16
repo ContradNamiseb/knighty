@@ -69,11 +69,17 @@ public sealed record EngineStanding(
     string Name, int Games, int Wins, int Losses, int Draws,
     double Score, double Elo, double EloError);
 
+public sealed record SprtStatus(double Llr, double LowerBound, double UpperBound, string Result);
+
+public sealed record HeadToHead(string A, string B, int Wins, int Losses, int Draws);
+
 public sealed record StandingsUpdate(
     int GamesPlayed,
     int TotalGames,
     bool SprtEnabled,
     double? SprtLlr,
-    IReadOnlyList<EngineStanding> Engines) : FastChessEvent;
+    IReadOnlyList<EngineStanding> Engines,
+    SprtStatus? Sprt = null,
+    IReadOnlyList<HeadToHead>? H2H = null) : FastChessEvent;
 
 public sealed record UnknownEvent(string Name, string Raw) : FastChessEvent;

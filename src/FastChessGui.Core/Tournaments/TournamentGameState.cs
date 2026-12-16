@@ -19,6 +19,8 @@ public sealed class TournamentGameState
 
     readonly List<TournamentMove> moves = new();
     readonly List<string> lastPv = new();
+    readonly List<UciScore?> plyEvals = new();
+    readonly Dictionary<int, UciScore> thinkingByPly = new();
 
     public int GameId { get; }
     public int Round { get; }
@@ -32,6 +34,7 @@ public sealed class TournamentGameState
     public long? Btime { get; private set; }
     public UciScore? LastScore { get; private set; } // White POV
     public IReadOnlyList<string> LastPv => lastPv;
+    public IReadOnlyList<UciScore?> PlyEvals => plyEvals;
     public int Depth { get; private set; }
     public long? Nodes { get; private set; }
     public long? Nps { get; private set; }
@@ -78,7 +81,14 @@ public sealed class TournamentGameState
         {
             // Keep the live viewer alive even if a malformed UCI slip arrives.
         }
+        var eval = m.Score;
+        var plyNumber = m.Ply > 0 ? m.Ply : moves.Count + 1;
+        if (eval is null && thinkingByPly.TryGetValue(plyNumber, out var thinkingEval))
+            eval = thinkingEval;
         moves.Add(new TournamentMove(m.Move, san, m.Fen));
+        while (plyEvals.Count < moves.Count - 1)
+            plyEvals.Add(null);
+        plyEvals.Add(eval);
         // The mover's PV describes the move just played; clear it until the
         // next side-to-move "thinking" event provides a fresh PV.
         lastPv.Clear();
@@ -90,6 +100,7 @@ public sealed class TournamentGameState
         if (t.Game != GameId)
             return;
         LastScore = t.Score;
+        thinkingByPly[t.Ply > 0 ? t.Ply : moves.Count + 1] = t.Score;
         if (!string.IsNullOrEmpty(t.Engine)) LastEngine = t.Engine;
         if (t.Depth > 0) Depth = t.Depth;
         if (t.Nodes is not null) Nodes = t.Nodes;
@@ -120,13 +131,35 @@ public sealed class TournamentGameState
 
     // Snapshot for MainViewModel.ApplyBoardState so the live tournament board
     // reuses the exact same replay/material/notation/arrow pipeline as local play.
-    public ChessBoardState ToBoardState()
+    // An optional ply returns a history prefix (for graph click-to-scrub).
+    public ChessBoardState ToBoardState(int? ply = null)
     {
-        var history = new HistoryEntry[moves.Count];
-        for (var i = 0; i < moves.Count; i++)
+        var count = ply is null ? moves.Count : Math.Clamp(ply.Value, 0, moves.Count);
+        var side = Board.SideToMove;
+        var fen = CurrentFen;
+        var finished = Finished;
+        var result = Result;
+        var termination = Termination;
+        if (count != moves.Count)
+        {
+            var replay = new GameState();
+            replay.LoadFen(StartFen);
+            for (var i = 0; i < count; i++)
+            {
+                try { replay.ApplyUciMove(moves[i].Uci); } catch { }
+            }
+            side = replay.SideToMove;
+            fen = count == 0
+                ? StartFen
+                : moves[count - 1].Fen.Length > 0 ? moves[count - 1].Fen : StartFen;
+            finished = false;
+            result = "ongoing";
+            termination = "none";
+        }
+        var history = new HistoryEntry[count];
+        for (var i = 0; i < count; i++)
             history[i] = new HistoryEntry(moves[i].Uci, moves[i].San, moves[i].Fen);
-        var side = Board.SideToMove == Side.White ? "white" : "black";
-        return new ChessBoardState(CurrentFen, StartFen, side, false, Finished, Result, Termination,
-            Array.Empty<string>(), Array.Empty<string>(), history);
+        return new ChessBoardState(fen, StartFen, side == Side.White ? "white" : "black", false, finished,
+            result, termination, Array.Empty<string>(), Array.Empty<string>(), history);
     }
 }

@@ -12,11 +12,12 @@
                 <Border.StrokeShape>
                     <RoundRectangle CornerRadius="10" />
                 </Border.StrokeShape>
-                <Grid RowDefinitions="Auto,*" RowSpacing="4">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="4">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                         <Button x:Name="BackButton" Text="← Back" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnBackClicked" />
                         <Label Grid.Column="1" x:Name="HeaderLabel" Text="Tournament Manager" FontSize="16" FontAttributes="Bold" VerticalOptions="Center" LineBreakMode="TailTruncation" />
-                        <Button Grid.Column="2" x:Name="FlipWatchButton" Text="Flip" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnFlipWatchClicked" />
+                        <Button Grid.Column="2" x:Name="OpenAnalysisButton" Text="Open in Analysis" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" IsEnabled="False" Clicked="OnOpenInAnalysisClicked" />
+                        <Button Grid.Column="3" x:Name="FlipWatchButton" Text="Flip" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnFlipWatchClicked" />
                     </Grid>
 
                     <Grid Grid.Row="1" ColumnDefinitions="Auto,*,230" ColumnSpacing="8">
@@ -97,6 +98,8 @@
                             </Grid>
                         </Border>
                     </Grid>
+
+                    <controls:EvalGraphView x:Name="WatchEvalGraph" Grid.Row="2" HeightRequest="68" />
                 </Grid>
             </Border>
 
@@ -202,7 +205,15 @@
                         </HorizontalStackLayout>
                         <Label x:Name="StatusLabel" FontSize="11" />
 
-                        <Label Text="Standings" FontSize="12" FontAttributes="Bold" />
+                        <controls:SprtBarView x:Name="SprtBar" IsVisible="False" HeightRequest="46" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label x:Name="StandingsHeaderLabel" Text="Standings" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="3">
+                                <Button x:Name="StandingsToggleButton" Text="Standings" FontSize="10" HeightRequest="26" MinimumHeightRequest="26" Padding="8,0" CornerRadius="13" Clicked="OnShowStandingsClicked" />
+                                <Button x:Name="CrosstableToggleButton" Text="Crosstable" FontSize="10" HeightRequest="26" MinimumHeightRequest="26" Padding="8,0" CornerRadius="13" Clicked="OnShowCrosstableClicked" />
+                            </HorizontalStackLayout>
+                        </Grid>
                         <CollectionView x:Name="StandingsList" HeightRequest="92">
                             <CollectionView.ItemTemplate>
                                 <DataTemplate>
@@ -210,6 +221,9 @@
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>
                         </CollectionView>
+                        <ScrollView x:Name="CrosstableScroll" Orientation="Horizontal" IsVisible="False" HeightRequest="110">
+                            <VerticalStackLayout x:Name="CrosstableHost" Spacing="2" />
+                        </ScrollView>
 
                         <Label Text="Games (click to watch live)" FontSize="12" FontAttributes="Bold" />
                         <VerticalStackLayout x:Name="GamesList" Spacing="2" />

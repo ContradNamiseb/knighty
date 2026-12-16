@@ -1,7 +1,17 @@
 using FastChessGui.Session;
 using FastChessGui.Themes;
+using FastChessGui.Uci;
 
 namespace FastChessGui;
+
+// Handoff payload from TournamentPage ("Open in Analysis") to MainPage.
+public sealed record PendingAnalysisGame(
+    string StartFen,
+    IReadOnlyList<string> Moves,
+    IReadOnlyList<UciScore?> PlyEvals,
+    string White,
+    string Black,
+    string Result);
 
 // One shared ThemeManager + EngineRegistry for every page, so changes in
 // EnginesPage (or a theme switch) are visible in MainPage without restart.
@@ -12,4 +22,6 @@ public static class AppState
 
     public static EngineRegistry Registry { get; } =
         new(EngineRegistry.DefaultPath);
+
+    public static PendingAnalysisGame? PendingAnalysisGame { get; set; }
 }

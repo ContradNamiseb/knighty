@@ -179,11 +179,27 @@ public sealed class FastChessRunner : IAsyncDisposable
             }
         }
         double? llr = null;
+        SprtStatus? sprtStatus = null;
         if (root.TryGetProperty("sprt", out var sprt) && sprt.ValueKind == JsonValueKind.Object &&
             sprt.TryGetProperty("llr", out var l) && l.TryGetDouble(out var lv))
+        {
             llr = lv;
+            if (sprt.TryGetProperty("lower_bound", out var lb) && lb.TryGetDouble(out var lbv) &&
+                sprt.TryGetProperty("upper_bound", out var ub) && ub.TryGetDouble(out var ubv))
+            {
+                var result = sprt.TryGetProperty("result", out var rs) ? rs.GetString() ?? "continue" : "continue";
+                sprtStatus = new SprtStatus(lv, lbv, ubv, result);
+            }
+        }
+        var h2h = new List<HeadToHead>();
+        if (root.TryGetProperty("h2h", out var harr) && harr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var h in harr.EnumerateArray())
+                h2h.Add(new HeadToHead(Str(h, "a"), Str(h, "b"), Int(h, "wins"), Int(h, "losses"), Int(h, "draws")));
+        }
         return new StandingsUpdate(
-            Int(root, "games_played"), Int(root, "total_games"), Bool(root, "sprt_enabled"), llr, engines);
+            Int(root, "games_played"), Int(root, "total_games"), Bool(root, "sprt_enabled"), llr, engines,
+            sprtStatus, h2h);
     }
 
     static long? LongNull(JsonElement root, string prop) =>

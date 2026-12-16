@@ -46,6 +46,8 @@ public partial class MainPage : ContentPage
     long lastClockTickTicks;
     bool pickerInitializing;
     List<PgnGame> pendingPgnGames = new();
+    string? importedWhiteName;
+    string? importedBlackName;
 
     public MainPage()
     {
@@ -54,6 +56,8 @@ public partial class MainPage : ContentPage
         BindingContext = vm;
         Board.ViewModel = vm;
         EvalBar.ViewModel = vm;
+        EvalGraph.ViewModel = vm;
+        EvalGraph.PlySelected += ply => ScrubTo(ply);
         Board.SquareTapped += OnSquareTapped;
         Board.MoveDropped += OnMoveDropped;
 
@@ -100,7 +104,44 @@ public partial class MainPage : ContentPage
         }
         if (session is null)
             await InitSessionAsync();
+        await ConsumePendingAnalysisAsync();
         HookKeyboard();
+    }
+
+    // TournamentPage "Open in Analysis" handoff: load start FEN + moves, show
+    // the tournament player names/result, hydrate per-ply evals for the graph.
+    async Task ConsumePendingAnalysisAsync()
+    {
+        if (AppState.PendingAnalysisGame is not { } game)
+            return;
+        if (session is null || !sessionReady)
+            return;
+        AppState.PendingAnalysisGame = null;
+        try
+        {
+            await StopActivePlayAndWatchAsync();
+            watchShown = false;
+            localGameOver = false;
+            importedWhiteName = game.White;
+            importedBlackName = game.Black;
+            var start = game.StartFen == StartPos || string.IsNullOrWhiteSpace(game.StartFen) ? null : game.StartFen;
+            await session.SetPositionAsync(start, game.Moves);
+            lastHistoryCount = vm.History.Count;
+            ResetClocksForTc();
+            vm.SetPlyEvals(game.PlyEvals);
+            if (playLoaded) await session.EngineNewGameAsync("play");
+            if (analysisOn) await RestartAnalysisAsync();
+            UpdatePlayerBars();
+            UpdateClocks();
+            Board.InvalidateSurface();
+            EvalBar.InvalidateSurface();
+            EvalGraph.InvalidateSurface();
+            vm.SetStatus($"{game.White} vs {game.Black} ({game.Result}) — ready on Main Board.");
+        }
+        catch (Exception ex)
+        {
+            vm.SetStatus($"Open in Analysis failed: {ex.Message}");
+        }
     }
 
     protected override void OnDisappearing()
@@ -384,11 +425,11 @@ public partial class MainPage : ContentPage
 
     string WhiteName() => watchOn || watchShown
         ? (EnginePicker.SelectedItem as string ?? "Engine A")
-        : playerSide == Side.White ? "Human" : EngineName();
+        : importedWhiteName ?? (playerSide == Side.White ? "Human" : EngineName());
 
     string BlackName() => watchOn || watchShown
         ? (OpponentPicker.SelectedItem as string ?? "Engine B")
-        : playerSide == Side.Black ? "Human" : EngineName();
+        : importedBlackName ?? (playerSide == Side.Black ? "Human" : EngineName());
 
     static string CapturedGlyphs(IReadOnlyList<PieceKind> list, bool capturedWhitePieces)
     {
@@ -464,6 +505,7 @@ public partial class MainPage : ContentPage
     {
         var t = vm.Theme;
         var rows = MovePairRow.Build(vm.StartFen, vm.History);
+        View? activeCell = null;
         NotationRows.Children.Clear();
         if (rows.Count == 0)
         {
@@ -498,8 +540,12 @@ public partial class MainPage : ContentPage
                     HorizontalTextAlignment = TextAlignment.End,
                     Padding = new Thickness(0, 0, 4, 0),
                 }, 0);
-                grid.Add(PlyCell(row.WhiteSan, row.WhitePly, t), 1);
-                grid.Add(PlyCell(row.BlackSan, row.BlackPly, t), 2);
+                var whiteCell = PlyCell(row.WhiteSan, row.WhitePly, t);
+                if (row.WhitePly == vm.ViewingPly) activeCell = whiteCell;
+                grid.Add(whiteCell, 1);
+                var blackCell = PlyCell(row.BlackSan, row.BlackPly, t);
+                if (row.BlackPly == vm.ViewingPly) activeCell = blackCell;
+                grid.Add(blackCell, 2);
                 NotationRows.Children.Add(grid);
             }
         }
@@ -516,6 +562,14 @@ public partial class MainPage : ContentPage
             {
                 try { await NotationScroll.ScrollToAsync(0, NotationScroll.ContentSize.Height, false); } catch { }
             });
+        else if (!live && activeCell is not null)
+        {
+            var target = activeCell;
+            Dispatcher.Dispatch(async () =>
+            {
+                try { await NotationScroll.ScrollToAsync(target, ScrollToPosition.Center, false); } catch { }
+            });
+        }
     }
 
     View PlyCell(string? san, int? ply, Theme t)
@@ -716,6 +770,29 @@ public partial class MainPage : ContentPage
             return;
         }
         if (!await EnsureEngineLoadedAsync("analysis", analysis: true)) return;
+        // Analyzing while viewing history branches from the scrubbed position:
+        // move the daemon to that prefix first so MultiPV runs on what is shown.
+        if (vm.IsViewingHistory)
+        {
+            try
+            {
+                var prefix = vm.History.Take(vm.ViewingPly).Select(h => h.Uci).ToList();
+                var start = vm.StartFen == StartPos ? null : vm.StartFen;
+                await session.SetPositionAsync(start, prefix);
+                lastHistoryCount = vm.History.Count;
+                localGameOver = false;
+                ResetClocksForTc();
+                UpdatePlayerBars();
+                UpdateClocks();
+                Board.InvalidateSurface();
+                EvalGraph.InvalidateSurface();
+            }
+            catch (Exception ex)
+            {
+                vm.SetStatus($"Position error: {ex.Message}");
+                return;
+            }
+        }
         try
         {
             analysisOn = true;
@@ -946,6 +1023,7 @@ public partial class MainPage : ContentPage
             await session.SetPositionAsync();
             localGameOver = false;
             ResetClocksForTc();
+            importedWhiteName = importedBlackName = null;
             watchOn = true;
             watchShown = true;
             WatchButton.Text = "Stop watch";
@@ -1007,6 +1085,7 @@ public partial class MainPage : ContentPage
         {
             await StopActivePlayAndWatchAsync();
             watchShown = false;
+            importedWhiteName = importedBlackName = null;
             await session.SetPositionAsync();
             localGameOver = false;
             lastHistoryCount = 0;
@@ -1122,6 +1201,7 @@ public partial class MainPage : ContentPage
         {
             await StopActivePlayAndWatchAsync();
             watchShown = false;
+            importedWhiteName = importedBlackName = null;
             await session.ImportPgnAsync(pgn);
             localGameOver = false;
             lastHistoryCount = vm.History.Count;
@@ -1214,6 +1294,7 @@ public partial class MainPage : ContentPage
         {
             await StopActivePlayAndWatchAsync();
             watchShown = false;
+            importedWhiteName = importedBlackName = null;
             await session.SetPositionAsync(fen);
             localGameOver = false;
             lastHistoryCount = 0;

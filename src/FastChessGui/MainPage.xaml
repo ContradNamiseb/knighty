@@ -122,7 +122,7 @@
                 <Border.StrokeShape>
                     <RoundRectangle CornerRadius="10" />
                 </Border.StrokeShape>
-                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="6">
                     <Border x:Name="EngineCard" StrokeThickness="1" Padding="8,6">
                         <Border.StrokeShape>
                             <RoundRectangle CornerRadius="8" />
@@ -147,11 +147,13 @@
                         </HorizontalStackLayout>
                     </Grid>
 
-                    <ScrollView Grid.Row="2" x:Name="NotationScroll">
+                    <controls:EvalGraphView x:Name="EvalGraph" Grid.Row="2" HeightRequest="68" />
+
+                    <ScrollView Grid.Row="3" x:Name="NotationScroll">
                         <VerticalStackLayout x:Name="NotationRows" Spacing="1" />
                     </ScrollView>
 
-                    <VerticalStackLayout Grid.Row="3" Spacing="4">
+                    <VerticalStackLayout Grid.Row="4" Spacing="4">
                         <HorizontalStackLayout Spacing="4">
                             <Button x:Name="TakebackButton" Text="Takeback" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnTakebackClicked" />
                             <Button x:Name="ResignButton" Text="Resign" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnResignClicked" />

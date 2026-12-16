@@ -17,6 +17,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     readonly Dictionary<int, GameState> games = new();
     readonly Dictionary<int, string> analysisLines = new();
     readonly Dictionary<int, BoardArrow> arrows = new();
+    readonly List<UciScore?> plyEvals = new();
     int activeGameId = -1;
     string? selected;
     bool flipped;
@@ -55,6 +56,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         viewingPly = s.History.Count;
         selected = null;
         arrows.Clear();
+        if (plyEvals.Count < s.History.Count)
+            while (plyEvals.Count < s.History.Count) plyEvals.Add(null);
+        else if (plyEvals.Count > s.History.Count)
+            plyEvals.RemoveRange(s.History.Count, plyEvals.Count - s.History.Count);
         LoadScratchAt(s, viewingPly);
         RefreshMovesText();
         OnPropertyChanged(nameof(BoardState));
@@ -69,6 +74,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(StartFen));
         OnPropertyChanged(nameof(Arrows));
+        OnPropertyChanged(nameof(PlyEvals));
+        OnPropertyChanged(nameof(EvalPoints));
         if (s.GameOver)
         {
             StatusText = $"Game over: {s.Result} ({s.Termination})";
@@ -129,6 +136,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         IReadOnlyList<string> pv)
     {
         EvalText = score is null ? "+0.00" : FormatScoreWhitePov(score, Side.White);
+        if (score is not null)
+            RecordEvalWhitePov(score);
         var label = string.IsNullOrEmpty(engine) ? "Waiting for engines…" : engine!;
         if (depth > 0) label += $" · depth {depth}";
         if (nodes is > 0) label += $" · {nodes.Value / 1000} kn";
@@ -164,6 +173,33 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public IReadOnlyList<BoardArrow> Arrows =>
         showPvArrows ? arrows.Values.OrderBy(a => a.Rank).ToArray() : Array.Empty<BoardArrow>();
 
+    // Per-ply White-POV evaluations (ply 1..N) + graph points (with ply 0 start).
+    public IReadOnlyList<UciScore?> PlyEvals => plyEvals;
+    public IReadOnlyList<EvalPoint> EvalPoints => EvalSeries.Build(plyEvals);
+
+    public void SetPlyEvals(IReadOnlyList<UciScore?>? evals)
+    {
+        plyEvals.Clear();
+        if (evals is not null)
+            for (var i = 0; i < evals.Count; i++)
+                plyEvals.Add(evals[i]);
+        OnPropertyChanged(nameof(PlyEvals));
+        OnPropertyChanged(nameof(EvalPoints));
+    }
+
+    public void RecordEvalWhitePov(UciScore? score)
+    {
+        if (boardState is null)
+            return;
+        var ply = boardState.History.Count;
+        if (ply <= 0)
+            return;
+        while (plyEvals.Count < ply) plyEvals.Add(null);
+        plyEvals[ply - 1] = score;
+        OnPropertyChanged(nameof(PlyEvals));
+        OnPropertyChanged(nameof(EvalPoints));
+    }
+
     // Analysis dock updates (one line per MultiPV index).
     public void UpdateAnalysis(EngineInfo info)
     {
@@ -180,6 +216,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             EvalText = info.ScoreText;
             EngineText = $"{info.Engine} · depth {info.Depth} · {(info.Nodes ?? 0) / 1000} kn · {pv}";
+            RecordEvalWhitePov(new UciScore(info.IsMate, info.ScoreValue, info.Bound));
         }
     }
 
@@ -189,6 +226,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         EvalText = info.ScoreText;
         var pv = info.PvSan.Count > 0 ? string.Join(' ', info.PvSan) : string.Join(' ', info.Pv);
         EngineText = $"{info.Engine} · depth {info.Depth} · {(info.Nodes ?? 0) / 1000} kn · {pv}";
+        RecordEvalWhitePov(new UciScore(info.IsMate, info.ScoreValue, info.Bound));
     }
 
     public string CurrentFen => boardState?.Fen ?? string.Empty;
@@ -304,6 +342,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         state.LoadFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w");
         Selected = null;
         EvalText = "+0.00";
+        plyEvals.Clear();
+        OnPropertyChanged(nameof(PlyEvals));
+        OnPropertyChanged(nameof(EvalPoints));
         StatusText = "New game.";
         RefreshMovesText();
         OnPropertyChanged(nameof(State));

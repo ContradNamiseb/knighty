@@ -142,7 +142,7 @@ public class Iteration3CoreTests
         Assert.True(aborted.Aborted);
         Assert.Equal("*", aborted.Result);
         Assert.Equal("interrupted", aborted.Termination);
-        Assert.Equal(ComplianceRunner.CleanOutput("\u001b[1;32mPassed\u001b[0m\r\nStep 1"), "Passed\nStep 1");
+        Assert.Equal("Passed\nStep 1", ComplianceRunner.CleanOutput("\u001b[1;32mPassed\u001b[0m\r\nStep 1"));
     }
 
     [Theory]

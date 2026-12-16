@@ -21,6 +21,9 @@ public partial class TournamentPage : ContentPage
     int totalGames;
     int? watchedGameId;
     bool autoFollow = true;
+    int? watchPly;
+    StandingsUpdate? latestStandings;
+    bool showCrosstable;
 
     public TournamentPage()
     {
@@ -32,6 +35,8 @@ public partial class TournamentPage : ContentPage
         StandingsList.ItemsSource = standings;
         WatchBoard.ViewModel = watchVm;
         WatchEvalBar.ViewModel = watchVm;
+        WatchEvalGraph.ViewModel = watchVm;
+        WatchEvalGraph.PlySelected += OnWatchGraphPlySelected;
         watchVm.PropertyChanged += (_, e) => SyncWatchLabel(e.PropertyName);
         AppState.Themes.Changed += (_, _) => ApplyTheme();
         ResetWatchView();
@@ -75,7 +80,7 @@ public partial class TournamentPage : ContentPage
             FooterLabel.TextColor = muted;
             FooterBar.BackgroundColor = panel;
             FooterBar.Stroke = border;
-            foreach (var b in new[] { BackButton, FlipWatchButton, BookButton, PgnButton, ConfigOutButton, ConfigInButton })
+            foreach (var b in new[] { BackButton, FlipWatchButton, OpenAnalysisButton, BookButton, PgnButton, ConfigOutButton, ConfigInButton })
             {
                 b.BackgroundColor = card;
                 b.TextColor = text;
@@ -111,9 +116,14 @@ public partial class TournamentPage : ContentPage
             WatchFooterLabel.TextColor = muted;
             WatchNotationScroll.BackgroundColor = panel;
             StandingsList.BackgroundColor = panel;
+            SprtBar.Theme = t;
+            SprtBar.InvalidateSurface();
             SyncWatchTheme();
+            ApplyStandingsMode();
+            RefreshCrosstable();
             WatchBoard.InvalidateSurface();
             WatchEvalBar.InvalidateSurface();
+            WatchEvalGraph.InvalidateSurface();
         }
         catch { }
     }
@@ -131,6 +141,7 @@ public partial class TournamentPage : ContentPage
             RefreshWatchNotation(null);
         }
         RefreshGamesList();
+        WatchEvalGraph.InvalidateSurface();
     }
 
     void SyncWatchLabel(string? name)
@@ -282,6 +293,11 @@ public partial class TournamentPage : ContentPage
             StartButton.IsEnabled = false;
             StopButton.IsEnabled = true;
             standings.Clear();
+            latestStandings = null;
+            SprtBar.Status = null;
+            SprtBar.IsVisible = false;
+            SprtBar.InvalidateSurface();
+            RefreshCrosstable();
             gamesPlayed = 0;
             totalGames = 0;
             ResetWatchView();
@@ -346,6 +362,7 @@ public partial class TournamentPage : ContentPage
                 if (follow)
                 {
                     watchedGameId = g.Game;
+                    watchPly = null;
                     SyncWatchBoard();
                 }
                 RefreshGamesList();
@@ -355,7 +372,10 @@ public partial class TournamentPage : ContentPage
                 {
                     moved.ApplyMove(m);
                     if (watchedGameId == m.Game)
+                    {
+                        watchPly = null;
                         SyncWatchBoard();
+                    }
                     RefreshGamesList();
                 }
                 break;
@@ -371,19 +391,31 @@ public partial class TournamentPage : ContentPage
                 if (games.TryGetValue(f.Game, out var finished))
                     finished.Finish(f);
                 if (watchedGameId == f.Game)
+                {
+                    watchPly = null;
                     SyncWatchBoard();
+                }
                 RefreshGamesList();
                 break;
             case GameAborted a:
                 if (games.TryGetValue(a.Game, out var aborted))
                     aborted.Abort(a);
                 if (watchedGameId == a.Game)
+                {
+                    watchPly = null;
                     SyncWatchBoard();
+                }
                 RefreshGamesList();
                 break;
             case StandingsUpdate st:
                 gamesPlayed = st.GamesPlayed;
                 totalGames = st.TotalGames;
+                latestStandings = st;
+                SprtBar.Status = st.SprtEnabled ? st.Sprt : null;
+                SprtBar.IsVisible = st.SprtEnabled && st.Sprt is not null;
+                SprtBar.Theme = AppState.Themes.Current;
+                SprtBar.InvalidateSurface();
+                RefreshCrosstable();
                 standings.Clear();
                 var ordered = st.Engines.OrderByDescending(e => e.Score).ThenByDescending(e => e.Elo).ToList();
                 for (var i = 0; i < ordered.Count; i++)
@@ -410,6 +442,8 @@ public partial class TournamentPage : ContentPage
         games.Clear();
         watchedGameId = null;
         autoFollow = true;
+        watchPly = null;
+        OpenAnalysisButton.IsEnabled = false;
         watchVm.ResetAnalysis();
         watchVm.ApplyBoardState(ChessBoardState.Empty);
         watchVm.ApplyWatchInfo(null, null, 0, null, Array.Empty<string>());
@@ -421,6 +455,7 @@ public partial class TournamentPage : ContentPage
         RefreshGamesList();
         WatchBoard.InvalidateSurface();
         WatchEvalBar.InvalidateSurface();
+        WatchEvalGraph.InvalidateSurface();
     }
 
     void OnGameRowClicked(object? sender, EventArgs e)
@@ -428,6 +463,7 @@ public partial class TournamentPage : ContentPage
         if (sender is Button { CommandParameter: int id } && games.ContainsKey(id))
         {
             watchedGameId = id;
+            watchPly = null;
             autoFollow = false;
             SyncWatchBoard();
             RefreshGamesList();
@@ -441,15 +477,64 @@ public partial class TournamentPage : ContentPage
             ResetWatchView();
             return;
         }
-        watchVm.ApplyBoardState(g.ToBoardState());
-        watchVm.ApplyWatchInfo(g.LastEngine, g.LastScore, g.Depth, g.Nodes, g.LastPv);
-        WatchTitleLabel.Text = g.Finished
-            ? $"Game {g.GameId} · {g.White} vs {g.Black} · {g.Result}"
-            : $"Live · Game {g.GameId} · {g.White} vs {g.Black}";
+        var shownPly = watchPly.HasValue ? Math.Clamp(watchPly.Value, 0, g.Moves.Count) : (int?)null;
+        var atLive = shownPly is null || shownPly.Value >= g.Moves.Count;
+        watchVm.ApplyBoardState(g.ToBoardState(shownPly));
+        if (atLive)
+        {
+            watchVm.ApplyWatchInfo(g.LastEngine, g.LastScore, g.Depth, g.Nodes, g.LastPv);
+        }
+        else
+        {
+            var eval = shownPly!.Value > 0 && shownPly.Value - 1 < g.PlyEvals.Count
+                ? g.PlyEvals[shownPly.Value - 1] : null;
+            watchVm.ApplyWatchInfo(g.LastEngine, eval, 0, null, Array.Empty<string>());
+        }
+        watchVm.SetPlyEvals(g.PlyEvals);
+        WatchTitleLabel.Text = !atLive
+            ? $"Review · Game {g.GameId} · {g.White} vs {g.Black} · ply {shownPly}/{g.Moves.Count}"
+            : g.Finished
+                ? $"Game {g.GameId} · {g.White} vs {g.Black} · {g.Result}"
+                : $"Live · Game {g.GameId} · {g.White} vs {g.Black}";
+        OpenAnalysisButton.IsEnabled = true;
         UpdateWatchBars(g);
         RefreshWatchNotation(g);
         WatchBoard.InvalidateSurface();
         WatchEvalBar.InvalidateSurface();
+        WatchEvalGraph.InvalidateSurface();
+    }
+
+    void OnWatchGraphPlySelected(int ply)
+    {
+        if (watchedGameId is not int id || !games.TryGetValue(id, out var g))
+            return;
+        watchPly = ply <= 0 ? 0 : ply >= g.Moves.Count ? null : ply;
+        SyncWatchBoard();
+    }
+
+    async void OnOpenInAnalysisClicked(object? sender, EventArgs e)
+    {
+        if (watchedGameId is not int id || !games.TryGetValue(id, out var g))
+        {
+            StatusLabel.Text = "No watched game to open.";
+            return;
+        }
+        if (running)
+        {
+            var confirm = await DisplayAlertAsync("Open in Analysis",
+                "Stop tournament and open this game on Main Board?", "Yes", "Cancel");
+            if (!confirm)
+                return;
+            await StopRunnerAsync("Stopped to open game on Main Board.");
+        }
+        AppState.PendingAnalysisGame = new PendingAnalysisGame(
+            g.StartFen,
+            g.Moves.Select(m => m.Uci).ToArray(),
+            g.PlyEvals.ToArray(),
+            g.White,
+            g.Black,
+            g.Result);
+        await Shell.Current.GoToAsync("..");
     }
 
     // Thinking updates arrive every ~200ms: only refresh eval/arrow labels and
@@ -470,7 +555,7 @@ public partial class TournamentPage : ContentPage
             ResetWatchBars();
             return;
         }
-        var mat = MaterialTracker.Compute(g.Board);
+        var mat = MaterialTracker.Compute(watchVm.State);
         var topIsWhite = watchVm.Flipped;
         if (topIsWhite)
         {
@@ -540,8 +625,10 @@ public partial class TournamentPage : ContentPage
             clock.BackgroundColor = card;
         TopWatchClockLabel.TextColor = text;
         BottomWatchClockLabel.TextColor = text;
-        var topActive = g is { Finished: false } && g.Board.SideToMove == (topIsWhite ? Side.White : Side.Black);
-        var bottomActive = g is { Finished: false } && !topActive;
+        var atLive = watchPly is null || g is null || watchPly >= g.Moves.Count;
+        var sideToMove = watchVm.State.SideToMove;
+        var topActive = g is { Finished: false } && atLive && sideToMove == (topIsWhite ? Side.White : Side.Black);
+        var bottomActive = g is { Finished: false } && atLive && !topActive;
         TopWatchClockCard.Stroke = topActive ? accent : border;
         BottomWatchClockCard.Stroke = bottomActive ? accent : border;
         TopWatchClockCard.StrokeThickness = topActive ? 2.5 : 1;
@@ -564,7 +651,7 @@ public partial class TournamentPage : ContentPage
             return;
         }
         var rows = MovePairRow.Build(g.StartFen, g.ToBoardState().History);
-        var lastPly = g.Moves.Count;
+        var activePly = watchPly ?? g.Moves.Count;
         foreach (var row in rows)
         {
             var grid = new Grid
@@ -586,14 +673,17 @@ public partial class TournamentPage : ContentPage
                 HorizontalTextAlignment = TextAlignment.End,
                 Padding = new Thickness(0, 0, 2, 0),
             }, 0);
-            grid.Add(NotationCell(row.WhiteSan, row.WhitePly, lastPly, t), 1);
-            grid.Add(NotationCell(row.BlackSan, row.BlackPly, lastPly, t), 2);
+            grid.Add(NotationCell(row.WhiteSan, row.WhitePly, activePly, t), 1);
+            grid.Add(NotationCell(row.BlackSan, row.BlackPly, activePly, t), 2);
             WatchNotationRows.Children.Add(grid);
         }
-        Dispatcher.Dispatch(async () =>
+        if (watchPly is null)
         {
-            try { await WatchNotationScroll.ScrollToAsync(0, WatchNotationScroll.ContentSize.Height, false); } catch { }
-        });
+            Dispatcher.Dispatch(async () =>
+            {
+                try { await WatchNotationScroll.ScrollToAsync(0, WatchNotationScroll.ContentSize.Height, false); } catch { }
+            });
+        }
     }
 
     static View NotationCell(string? san, int? ply, int lastPly, Theme t)
@@ -656,6 +746,144 @@ public partial class TournamentPage : ContentPage
             btn.Clicked += OnGameRowClicked;
             GamesList.Children.Add(btn);
         }
+    }
+
+    // --- standings / crosstable / SPRT -------------------------------------
+
+    void OnShowStandingsClicked(object? sender, EventArgs e)
+    {
+        showCrosstable = false;
+        ApplyStandingsMode();
+    }
+
+    void OnShowCrosstableClicked(object? sender, EventArgs e)
+    {
+        showCrosstable = true;
+        ApplyStandingsMode();
+    }
+
+    void ApplyStandingsMode()
+    {
+        if (StandingsList is null || CrosstableScroll is null)
+            return;
+        StandingsList.IsVisible = !showCrosstable;
+        CrosstableScroll.IsVisible = showCrosstable;
+        var t = AppState.Themes.Current;
+        StandingsHeaderLabel.Text = showCrosstable ? "Crosstable" : "Standings";
+        StandingsToggleButton.BackgroundColor = Color.FromArgb(showCrosstable ? t.Card : t.Accent);
+        StandingsToggleButton.TextColor = Color.FromArgb(showCrosstable ? t.Text : t.AccentText);
+        CrosstableToggleButton.BackgroundColor = Color.FromArgb(showCrosstable ? t.Accent : t.Card);
+        CrosstableToggleButton.TextColor = Color.FromArgb(showCrosstable ? t.AccentText : t.Text);
+    }
+
+    void RefreshCrosstable()
+    {
+        if (CrosstableHost is null)
+            return;
+        var t = AppState.Themes.Current;
+        var panel = Color.FromArgb(t.Panel);
+        var card = Color.FromArgb(t.Card);
+        var border = new SolidColorBrush(Color.FromArgb(t.Border));
+        var text = Color.FromArgb(t.Text);
+        var muted = Color.FromArgb(t.Muted);
+        var accent = Color.FromArgb(t.Accent);
+        CrosstableHost.Children.Clear();
+        if (latestStandings is null)
+        {
+            CrosstableHost.Children.Add(new Label
+            {
+                Text = "No standings yet.",
+                FontSize = 11,
+                TextColor = muted,
+                Padding = new Thickness(2, 3),
+            });
+            return;
+        }
+        var ct = CrosstableModel.Build(latestStandings);
+        if (ct.Rows.Count == 0)
+        {
+            CrosstableHost.Children.Add(new Label
+            {
+                Text = "No engines in standings.",
+                FontSize = 11,
+                TextColor = muted,
+                Padding = new Thickness(2, 3),
+            });
+            return;
+        }
+        var grid = new Grid { ColumnSpacing = 2, RowSpacing = 2 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(96)));
+        foreach (var _ in ct.Engines)
+            grid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(92)));
+        grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        foreach (var _ in ct.Rows)
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+        grid.Add(new Label
+        {
+            Text = "Engine",
+            FontSize = 10,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = muted,
+            VerticalOptions = LayoutOptions.Center,
+            Padding = new Thickness(2, 2),
+        }, 0, 0);
+        for (var c = 0; c < ct.Engines.Count; c++)
+        {
+            grid.Add(new Label
+            {
+                Text = ct.Engines[c],
+                FontSize = 10,
+                FontAttributes = FontAttributes.Bold,
+                TextColor = text,
+                HorizontalTextAlignment = TextAlignment.Center,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                VerticalOptions = LayoutOptions.Center,
+                Padding = new Thickness(2, 2),
+            }, c + 1, 0);
+        }
+        for (var r = 0; r < ct.Rows.Count; r++)
+        {
+            var row = ct.Rows[r];
+            grid.Add(new Label
+            {
+                Text = $"{row.Rank}. {row.Engine}",
+                FontSize = 10,
+                FontFamily = "Consolas",
+                TextColor = text,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                VerticalOptions = LayoutOptions.Center,
+                Padding = new Thickness(2, 2),
+            }, 0, r + 1);
+            for (var c = 0; c < row.Cells.Count; c++)
+            {
+                var cell = row.Cells[c];
+                var label = cell.Diagonal
+                    ? "—"
+                    : cell.Played
+                        ? $"{cell.Text}\n{cell.PointsText}"
+                        : "·";
+                var cellBorder = new Border
+                {
+                    StrokeThickness = 1,
+                    Stroke = cell.Diagonal ? border : new SolidColorBrush(Color.FromArgb(t.Border)),
+                    BackgroundColor = cell.Diagonal ? panel : card,
+                    StrokeShape = new RoundRectangle { CornerRadius = 5 },
+                    Padding = new Thickness(2, 3),
+                    Content = new Label
+                    {
+                        Text = label,
+                        FontSize = 9.5,
+                        FontFamily = "Consolas",
+                        TextColor = cell.Diagonal || !cell.Played ? muted : cell.Points > 0.5 ? accent : text,
+                        HorizontalTextAlignment = TextAlignment.Center,
+                        HorizontalOptions = LayoutOptions.Center,
+                    },
+                };
+                grid.Add(cellBorder, c + 1, r + 1);
+            }
+        }
+        CrosstableHost.Children.Add(grid);
     }
 
     static string CapturedGlyphs(IReadOnlyList<PieceKind> list, bool capturedWhitePieces)
