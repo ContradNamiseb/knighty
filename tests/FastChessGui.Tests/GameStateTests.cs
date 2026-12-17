@@ -67,4 +67,21 @@ public class GameStateTests
         Assert.Throws<InvalidOperationException>(() => g.ApplyUciMove("e4e5"));
         Assert.Throws<ArgumentException>(() => GameState.Square("z9"));
     }
+
+    [Fact]
+    public void CapturedGlyphs_MapEveryPieceKindToItsOwnGlyph()
+    {
+        // Regression: the glyph table used to be ordered Q,R,B,N,P but indexed
+        // by PieceKind (Pawn=0, Knight=1, ...), so captured pawns rendered as queens.
+        var all = new[]
+        {
+            PieceKind.Pawn, PieceKind.Knight, PieceKind.Bishop,
+            PieceKind.Rook, PieceKind.Queen, PieceKind.King,
+        };
+        Assert.Equal("♙♘♗♖♕♔", MaterialTracker.CapturedGlyphs(all, capturedWhitePieces: true));
+        Assert.Equal("♟♞♝♜♛♚", MaterialTracker.CapturedGlyphs(all, capturedWhitePieces: false));
+        Assert.Equal("♟", MaterialTracker.CapturedGlyphs(new[] { PieceKind.Pawn }, capturedWhitePieces: false));
+        Assert.Equal("♙", MaterialTracker.CapturedGlyphs(new[] { PieceKind.Pawn }, capturedWhitePieces: true));
+        Assert.Equal(string.Empty, MaterialTracker.CapturedGlyphs(Array.Empty<PieceKind>(), capturedWhitePieces: false));
+    }
 }

@@ -44,4 +44,31 @@ public static class MaterialTracker
         foreach (var k in black) balance -= Value(k);
         return new MaterialSummary(white, black, balance);
     }
+
+    // Unicode chess glyphs for captured pieces, e.g. a Black pawn captured by
+    // White renders as the Black pawn glyph (not the Queen glyph).
+    public static string CapturedGlyphs(IReadOnlyList<PieceKind> list, bool capturedWhitePieces)
+    {
+        if (list.Count == 0) return string.Empty;
+        var sb = new System.Text.StringBuilder(list.Count);
+        foreach (var kind in list)
+        {
+            sb.Append((kind, capturedWhitePieces) switch
+            {
+                (PieceKind.King, true) => "♔",
+                (PieceKind.Queen, true) => "♕",
+                (PieceKind.Rook, true) => "♖",
+                (PieceKind.Bishop, true) => "♗",
+                (PieceKind.Knight, true) => "♘",
+                (PieceKind.Pawn, true) => "♙",
+                (PieceKind.King, false) => "♚",
+                (PieceKind.Queen, false) => "♛",
+                (PieceKind.Rook, false) => "♜",
+                (PieceKind.Bishop, false) => "♝",
+                (PieceKind.Knight, false) => "♞",
+                _ => "♟",
+            });
+        }
+        return sb.ToString();
+    }
 }
