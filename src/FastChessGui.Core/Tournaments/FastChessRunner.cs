@@ -179,10 +179,18 @@ public sealed class FastChessRunner : IAsyncDisposable
         var score = Score(root);
         if (score is null)
             return null; // fastchess only emits thinking with a score; guard anyway
+        int? wdlW = null, wdlD = null, wdlL = null;
+        if (root.TryGetProperty("wdl", out var wdl) && wdl.ValueKind == JsonValueKind.Array && wdl.GetArrayLength() >= 3 &&
+            wdl[0].TryGetInt32(out var w0) && wdl[1].TryGetInt32(out var w1) && wdl[2].TryGetInt32(out var w2))
+        {
+            wdlW = w0; wdlD = w1; wdlL = w2;
+        }
         return new ThinkingUpdate(
             Int(root, "game"), Int(root, "ply"), Str(root, "side"), Str(root, "engine"),
             score, Bound(root), Int(root, "depth"), Strings(root, "pv"),
-            Math.Max(1, Int(root, "multipv")), LongNull(root, "nodes"), LongNull(root, "nps"));
+            Math.Max(1, Int(root, "multipv")), LongNull(root, "nodes"), LongNull(root, "nps"),
+            IntNull(root, "seldepth"), LongNull(root, "eps"), IntNull(root, "movesleft"),
+            wdlW, wdlD, wdlL, IntNull(root, "hashfull"), LongNull(root, "tbhits"));
     }
 
     static StandingsUpdate Standings(JsonElement root)
@@ -220,6 +228,10 @@ public sealed class FastChessRunner : IAsyncDisposable
             Int(root, "games_played"), Int(root, "total_games"), Bool(root, "sprt_enabled"), llr, engines,
             sprtStatus, h2h);
     }
+
+    static int? IntNull(JsonElement root, string prop) =>
+        root.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out var v)
+            ? v : null;
 
     static long? LongNull(JsonElement root, string prop) =>
         root.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt64(out var v)

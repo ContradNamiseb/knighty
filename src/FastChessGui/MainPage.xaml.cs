@@ -524,6 +524,10 @@ public partial class MainPage : ContentPage
             case nameof(MainViewModel.GameReport):
                 SyncOpeningAndReport();
                 break;
+            case nameof(MainViewModel.WhiteTelemetry):
+            case nameof(MainViewModel.BlackTelemetry):
+                UpdatePlayerBars();
+                break;
             case nameof(MainViewModel.StatusText): FooterLabel.Text = vm.StatusText; break;
             case nameof(MainViewModel.Selected):
             case nameof(MainViewModel.State):
@@ -549,26 +553,35 @@ public partial class MainPage : ContentPage
         var mat = MaterialTracker.Compute(vm.State);
         var topIsWhite = vm.Flipped; // default: Black top, White bottom (White top when flipped)
 
+        var whiteStats = vm.WhiteTelemetry?.FormatBarText() ?? string.Empty;
+        var blackStats = vm.BlackTelemetry?.FormatBarText() ?? string.Empty;
         if (topIsWhite)
         {
             TopNameLabel.Text = WhiteName();
             TopCapturedLabel.Text = MaterialTracker.CapturedGlyphs(mat.WhiteCaptured, false);
+            TopStatsLabel.Text = whiteStats;
             TopAdvLabel.Text = mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty;
             BottomNameLabel.Text = BlackName();
             BottomCapturedLabel.Text = MaterialTracker.CapturedGlyphs(mat.BlackCaptured, true);
+            BottomStatsLabel.Text = blackStats;
             BottomAdvLabel.Text = mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty;
         }
         else
         {
             TopNameLabel.Text = BlackName();
             TopCapturedLabel.Text = MaterialTracker.CapturedGlyphs(mat.BlackCaptured, true);
+            TopStatsLabel.Text = blackStats;
             TopAdvLabel.Text = mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty;
             BottomNameLabel.Text = WhiteName();
             BottomCapturedLabel.Text = MaterialTracker.CapturedGlyphs(mat.WhiteCaptured, false);
+            BottomStatsLabel.Text = whiteStats;
             BottomAdvLabel.Text = mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty;
         }
 
         var t = vm.Theme;
+        var mutedColor = Color.FromArgb(t.Muted);
+        TopStatsLabel.TextColor = mutedColor;
+        BottomStatsLabel.TextColor = mutedColor;
         var topWhite = topIsWhite;
         TopColorLabel.Text = topWhite ? "♔" : "♚";
         BottomColorLabel.Text = topWhite ? "♚" : "♔";
@@ -1385,6 +1398,8 @@ public partial class MainPage : ContentPage
             }
 
             ClearLocalGameOver();
+            vm.ClearTelemetry();
+            Board.ClearAnnotations();
             ResetClocksForTc();
             importedWhiteName = importedBlackName = null;
             watchPaused = false;
@@ -1608,6 +1623,8 @@ public partial class MainPage : ContentPage
             importedWhiteName = importedBlackName = null;
             var st = await session.ImportPgnAsync(pgn);
             ClearLocalGameOver();
+            vm.ClearTelemetry();
+            Board.ClearAnnotations();
             ResetClocksForTc();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
@@ -1700,6 +1717,8 @@ public partial class MainPage : ContentPage
             importedWhiteName = importedBlackName = null;
             var st = await session.SetPositionAsync(fen);
             ClearLocalGameOver();
+            vm.ClearTelemetry();
+            Board.ClearAnnotations();
             ResetClocksForTc();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
@@ -2049,7 +2068,13 @@ public partial class MainPage : ContentPage
                         if (!analysisAllowed) continue;
                         vm.UpdateAnalysis(info);
                     }
-                    else vm.ApplyPlayInfo(info);
+                    else
+                    {
+                        Side? side = info.Engine == "engineA" ? Side.White
+                            : info.Engine == "engineB" ? Side.Black
+                            : (playerSide == Side.White ? Side.Black : Side.White);
+                        vm.ApplyPlayInfo(info, side);
+                    }
                     any = true;
                 }
             }
@@ -2293,6 +2318,8 @@ public partial class MainPage : ContentPage
             importedWhiteName = importedBlackName = null;
             var st = await session.SetPositionAsync(fen);
             ClearLocalGameOver();
+            vm.ClearTelemetry();
+            Board.ClearAnnotations();
             ResetClocksForTc();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
@@ -2636,6 +2663,8 @@ public partial class MainPage : ContentPage
             importedWhiteName = importedBlackName = null;
             var st = await ApplyOpeningEntryToSessionAsync(selectedEvEOpening);
             ClearLocalGameOver();
+            vm.ClearTelemetry();
+            Board.ClearAnnotations();
             ResetClocksForTc();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");

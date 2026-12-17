@@ -59,6 +59,17 @@ public static class TournamentArgs
             if (e.Options is not null)
                 foreach (var kv in e.Options)
                     sb.Append($"{KV($"option.{kv.Key}", kv.Value)} ");
+            if (e.OptionSchema is not null)
+            {
+                foreach (var opt in e.OptionSchema)
+                {
+                    if ((opt.Name == "UCI_ShowWDL" || opt.Name == "UCI_ShowEPS" || opt.Name == "UCI_ShowMovesLeft") &&
+                        (e.Options is null || !e.Options.Keys.Any(k => string.Equals(k, opt.Name, StringComparison.OrdinalIgnoreCase))))
+                    {
+                        sb.Append($"{KV($"option.{opt.Name}", "true")} ");
+                    }
+                }
+            }
         }
 
         var limitArg = FormatEachLimit(o.LimitMode, o.TimeControl);

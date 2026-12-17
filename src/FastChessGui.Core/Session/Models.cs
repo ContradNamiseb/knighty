@@ -58,7 +58,14 @@ public sealed record EngineInfo(
     int MultiPv,
     IReadOnlyList<string> Pv,
     IReadOnlyList<string> PvSan,
-    string? Bound)
+    string? Bound,
+    long? Eps = null,
+    int? MovesLeft = null,
+    int? WdlWin = null,
+    int? WdlDraw = null,
+    int? WdlLoss = null,
+    int? Hashfull = null,
+    long? TbHits = null)
 {
     public string ScoreText =>
         IsMate ? (ScoreValue > 0 ? $"#{ScoreValue}" : $"#-{Math.Abs(ScoreValue)}")
@@ -70,6 +77,8 @@ public sealed record EngineInfo(
             o.TryGetProperty(k, out var v) ? v.ToString() : string.Empty;
         static int I(JsonElement o, string k) =>
             o.TryGetProperty(k, out var v) && v.TryGetInt32(out var n) ? n : 0;
+        static int? INull(JsonElement o, string k) =>
+            o.TryGetProperty(k, out var v) && v.TryGetInt32(out var n) ? n : null;
         static long? L(JsonElement o, string k) =>
             o.TryGetProperty(k, out var v) && v.TryGetInt64(out var n) ? n : null;
         static string[] A(JsonElement o, string k) =>
@@ -83,12 +92,20 @@ public sealed record EngineInfo(
             if (sc.TryGetProperty("mate", out var m) && m.TryGetInt32(out var mv)) { mate = true; score = mv; }
             else if (sc.TryGetProperty("cp", out var cp) && cp.TryGetInt32(out var cv)) { score = cv; }
         }
+        int? wdlW = null, wdlD = null, wdlL = null;
+        if (e.TryGetProperty("wdl", out var wdl) && wdl.ValueKind == JsonValueKind.Array && wdl.GetArrayLength() >= 3 &&
+            wdl[0].TryGetInt32(out var w0) && wdl[1].TryGetInt32(out var w1) && wdl[2].TryGetInt32(out var w2))
+        {
+            wdlW = w0; wdlD = w1; wdlL = w2;
+        }
         return new EngineInfo(
             S(e, "engine"), I(e, "depth"),
-            e.TryGetProperty("seldepth", out var sd) && sd.TryGetInt32(out var sv) ? sv : null,
+            INull(e, "seldepth"),
             mate, score, L(e, "nodes"), L(e, "nps"), L(e, "time_ms"),
             Math.Max(1, I(e, "multipv")), A(e, "pv"), A(e, "pv_san"),
-            e.TryGetProperty("bound", out var b) ? b.GetString() : null);
+            e.TryGetProperty("bound", out var b) ? b.GetString() : null,
+            L(e, "eps"), INull(e, "movesleft"), wdlW, wdlD, wdlL,
+            INull(e, "hashfull"), L(e, "tbhits"));
     }
 }
 

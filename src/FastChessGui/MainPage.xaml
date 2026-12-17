@@ -68,7 +68,7 @@
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="8" />
                     </Border.StrokeShape>
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
                         <Border x:Name="TopColorBadge" StrokeThickness="1" Padding="6,2" VerticalOptions="Center">
                             <Border.StrokeShape>
                                 <RoundRectangle CornerRadius="6" />
@@ -79,7 +79,10 @@
                             <Label x:Name="TopNameLabel" FontAttributes="Bold" FontSize="13" Text="Black" LineBreakMode="TailTruncation" MaxLines="1" />
                             <Label x:Name="TopCapturedLabel" FontSize="13" TextColor="Transparent" />
                         </VerticalStackLayout>
-                        <HorizontalStackLayout Grid.Column="2" Spacing="8" VerticalOptions="Center">
+                        <Label Grid.Column="2" x:Name="TopStatsLabel" FontFamily="Consolas" FontSize="11"
+                               HorizontalTextAlignment="End" VerticalOptions="Center"
+                               LineBreakMode="TailTruncation" MaxLines="2" Margin="4,0" />
+                        <HorizontalStackLayout Grid.Column="3" Spacing="8" VerticalOptions="Center">
                             <Label x:Name="TopAdvLabel" FontAttributes="Bold" FontSize="12" VerticalOptions="Center" />
                             <Border x:Name="TopClockCard" StrokeThickness="2" Padding="8,2">
                                 <Border.StrokeShape>
@@ -97,7 +100,7 @@
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="8" />
                     </Border.StrokeShape>
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
                         <Border x:Name="BottomColorBadge" StrokeThickness="1" Padding="6,2" VerticalOptions="Center">
                             <Border.StrokeShape>
                                 <RoundRectangle CornerRadius="6" />
@@ -108,7 +111,10 @@
                             <Label x:Name="BottomNameLabel" FontAttributes="Bold" FontSize="13" Text="White" LineBreakMode="TailTruncation" MaxLines="1" />
                             <Label x:Name="BottomCapturedLabel" FontSize="13" TextColor="Transparent" />
                         </VerticalStackLayout>
-                        <HorizontalStackLayout Grid.Column="2" Spacing="8" VerticalOptions="Center">
+                        <Label Grid.Column="2" x:Name="BottomStatsLabel" FontFamily="Consolas" FontSize="11"
+                               HorizontalTextAlignment="End" VerticalOptions="Center"
+                               LineBreakMode="TailTruncation" MaxLines="2" Margin="4,0" />
+                        <HorizontalStackLayout Grid.Column="3" Spacing="8" VerticalOptions="Center">
                             <Label x:Name="BottomAdvLabel" FontAttributes="Bold" FontSize="12" VerticalOptions="Center" />
                             <Border x:Name="BottomClockCard" StrokeThickness="2" Padding="8,2">
                                 <Border.StrokeShape>

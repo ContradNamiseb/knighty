@@ -818,6 +818,7 @@ public partial class TournamentPage : ContentPage
         lastWatchInfoTick = 0;
         OpenAnalysisButton.IsEnabled = false;
         watchVm.ResetAnalysis();
+        WatchBoard.ClearAnnotations();
         watchVm.ApplyBoardState(ChessBoardState.Empty);
         watchVm.ApplyWatchInfo(null, null, 0, null, Array.Empty<string>());
         WatchTitleLabel.Text = "Live Watch";
@@ -929,6 +930,11 @@ public partial class TournamentPage : ContentPage
             return;
         lastWatchInfoTick = now;
         watchVm.ApplyWatchInfo(g.LastEngine, g.LastScore, g.Depth, g.Nodes, g.LastPv, recordPlyEval: false);
+        var topIsWhite = watchVm.Flipped;
+        var whiteStats = g.WhiteTelemetry?.FormatBarText() ?? string.Empty;
+        var blackStats = g.BlackTelemetry?.FormatBarText() ?? string.Empty;
+        SetText(TopWatchStatsLabel, topIsWhite ? whiteStats : blackStats);
+        SetText(BottomWatchStatsLabel, topIsWhite ? blackStats : whiteStats);
     }
 
     static void SetText(Label label, string text)
@@ -950,22 +956,28 @@ public partial class TournamentPage : ContentPage
         }
         var mat = MaterialTracker.Compute(watchVm.State);
         var topIsWhite = watchVm.Flipped;
+        var whiteStats = g.WhiteTelemetry?.FormatBarText() ?? string.Empty;
+        var blackStats = g.BlackTelemetry?.FormatBarText() ?? string.Empty;
         if (topIsWhite)
         {
             SetText(TopWatchNameLabel, g.White);
             SetText(TopWatchCapturedLabel, MaterialTracker.CapturedGlyphs(mat.WhiteCaptured, false));
+            SetText(TopWatchStatsLabel, whiteStats);
             SetText(TopWatchAdvLabel, mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty);
             SetText(BottomWatchNameLabel, g.Black);
             SetText(BottomWatchCapturedLabel, MaterialTracker.CapturedGlyphs(mat.BlackCaptured, true));
+            SetText(BottomWatchStatsLabel, blackStats);
             SetText(BottomWatchAdvLabel, mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty);
         }
         else
         {
             SetText(TopWatchNameLabel, g.Black);
             SetText(TopWatchCapturedLabel, MaterialTracker.CapturedGlyphs(mat.BlackCaptured, true));
+            SetText(TopWatchStatsLabel, blackStats);
             SetText(TopWatchAdvLabel, mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty);
             SetText(BottomWatchNameLabel, g.White);
             SetText(BottomWatchCapturedLabel, MaterialTracker.CapturedGlyphs(mat.WhiteCaptured, false));
+            SetText(BottomWatchStatsLabel, whiteStats);
             SetText(BottomWatchAdvLabel, mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty);
         }
         SetText(TopWatchClockLabel, ClockText(topIsWhite ? g.Wtime : g.Btime));
@@ -979,6 +991,8 @@ public partial class TournamentPage : ContentPage
         SetText(BottomWatchNameLabel, "White");
         SetText(TopWatchCapturedLabel, string.Empty);
         SetText(BottomWatchCapturedLabel, string.Empty);
+        SetText(TopWatchStatsLabel, string.Empty);
+        SetText(BottomWatchStatsLabel, string.Empty);
         SetText(TopWatchAdvLabel, string.Empty);
         SetText(BottomWatchAdvLabel, string.Empty);
         SetText(TopWatchClockLabel, "--:--");
@@ -1020,6 +1034,8 @@ public partial class TournamentPage : ContentPage
             SetTextColor(BottomWatchNameLabel, text);
             SetTextColor(TopWatchCapturedLabel, muted);
             SetTextColor(BottomWatchCapturedLabel, muted);
+            SetTextColor(TopWatchStatsLabel, muted);
+            SetTextColor(BottomWatchStatsLabel, muted);
             var accentColor = Color.FromArgb(t.Accent);
             SetTextColor(TopWatchAdvLabel, accentColor);
             SetTextColor(BottomWatchAdvLabel, accentColor);

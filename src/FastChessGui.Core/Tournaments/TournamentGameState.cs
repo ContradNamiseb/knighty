@@ -42,6 +42,8 @@ public sealed class TournamentGameState
     public int Depth { get; private set; }
     public long? Nodes { get; private set; }
     public long? Nps { get; private set; }
+    public EngineTelemetry? WhiteTelemetry { get; private set; }
+    public EngineTelemetry? BlackTelemetry { get; private set; }
     public bool Finished { get; private set; }
     public bool Aborted { get; private set; }
     public string Result { get; private set; } = "ongoing";
@@ -125,6 +127,14 @@ public sealed class TournamentGameState
         if (t.Depth > 0) Depth = t.Depth;
         if (t.Nodes is not null) Nodes = t.Nodes;
         if (t.Nps is not null) Nps = t.Nps;
+        if (t.MultiPv == 1)
+        {
+            var tel = EngineTelemetry.FromThinking(t);
+            if (string.Equals(t.Side, "white", StringComparison.OrdinalIgnoreCase))
+                WhiteTelemetry = tel;
+            else if (string.Equals(t.Side, "black", StringComparison.OrdinalIgnoreCase))
+                BlackTelemetry = tel;
+        }
         lastPv.Clear();
         for (var i = 0; i < t.Pv.Count; i++)
             lastPv.Add(t.Pv[i]);

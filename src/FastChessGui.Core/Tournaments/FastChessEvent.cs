@@ -52,7 +52,15 @@ public sealed record ThinkingUpdate(
     IReadOnlyList<string> Pv,
     int MultiPv = 1,
     long? Nodes = null,
-    long? Nps = null) : FastChessEvent;
+    long? Nps = null,
+    int? SelDepth = null,
+    long? Eps = null,
+    int? MovesLeft = null,
+    int? WdlWin = null,
+    int? WdlDraw = null,
+    int? WdlLoss = null,
+    int? Hashfull = null,
+    long? TbHits = null) : FastChessEvent;
 
 public sealed record GameFinished(
     int Game,

@@ -29,12 +29,24 @@ public class BoardView : RepaintableCanvasView
     public event Action<string, string>? MoveDropped;
     public event Action? RightClicked;
 
+    public BoardAnnotations Annotations { get; } = new();
+
+    public void ClearAnnotations()
+    {
+        if (Annotations.Clear())
+            Repaint();
+    }
+
     PieceArt? art = new();
     string? pressSquare;
     SKPoint pressPoint;
     bool dragging;
     SKPoint dragPoint;
     string? dragSquare;
+    string? rightPressSquare;
+    string? rightHoverSquare;
+    bool rightHadPremove;
+    AnnotationColor rightActiveArrowColor = AnnotationColor.Orange;
 
     public BoardView()
     {
@@ -102,17 +114,16 @@ public class BoardView : RepaintableCanvasView
             return;
         if (e.DeviceType == SKTouchDeviceType.Mouse && e.MouseButton != SKMouseButton.Left)
         {
-            if (e.MouseButton == SKMouseButton.Right && e.ActionType == SKTouchAction.Pressed)
-            {
-                e.Handled = true;
-                RightClicked?.Invoke();
-            }
+            if (e.MouseButton == SKMouseButton.Right)
+                HandleRightMouse(e);
             return;
         }
         switch (e.ActionType)
         {
             case SKTouchAction.Pressed:
                 e.Handled = true;
+                if (Annotations.Clear())
+                    Repaint();
                 pressSquare = PointToSquare(e.Location);
                 pressPoint = e.Location;
                 dragging = false;
@@ -157,6 +168,75 @@ public class BoardView : RepaintableCanvasView
                 break;
         }
     }
+
+    void HandleRightMouse(SKTouchEventArgs e)
+    {
+        switch (e.ActionType)
+        {
+            case SKTouchAction.Pressed:
+                e.Handled = true;
+                rightHadPremove = ViewModel?.PremoveFrom is not null;
+                if (rightHadPremove)
+                    RightClicked?.Invoke();
+                rightPressSquare = PointToSquare(e.Location);
+                rightHoverSquare = rightPressSquare;
+                rightActiveArrowColor = CurrentAnnotationColor(forSquare: false);
+                break;
+            case SKTouchAction.Moved:
+                if (rightPressSquare is null) return;
+                e.Handled = true;
+                var hover = PointToSquare(e.Location);
+                var col = CurrentAnnotationColor(forSquare: false);
+                if (hover != rightHoverSquare || col != rightActiveArrowColor)
+                {
+                    rightHoverSquare = hover;
+                    rightActiveArrowColor = col;
+                    Repaint();
+                }
+                break;
+            case SKTouchAction.Released:
+                e.Handled = true;
+                var from = rightPressSquare;
+                var hadPremove = rightHadPremove;
+                rightPressSquare = null;
+                rightHoverSquare = null;
+                rightHadPremove = false;
+                if (from is null) { Repaint(); return; }
+                var to = PointToSquare(e.Location);
+                if (to is not null && to != from)
+                    Annotations.ToggleArrow(from, to, CurrentAnnotationColor(forSquare: false));
+                else if (to is not null && !hadPremove)
+                    Annotations.ToggleSquare(to, CurrentAnnotationColor(forSquare: true));
+                Repaint();
+                break;
+            case SKTouchAction.Cancelled:
+                e.Handled = true;
+                rightPressSquare = null;
+                rightHoverSquare = null;
+                rightHadPremove = false;
+                Repaint();
+                break;
+        }
+    }
+
+#if WINDOWS
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern short GetKeyState(int nVirtKey);
+
+    static AnnotationColor CurrentAnnotationColor(bool forSquare)
+    {
+        var shift = (GetKeyState(0x10) & 0x8000) != 0;
+        var ctrl = (GetKeyState(0x11) & 0x8000) != 0;
+        var alt = (GetKeyState(0x12) & 0x8000) != 0;
+        if (shift) return AnnotationColor.Green;
+        if (alt) return AnnotationColor.Blue;
+        if (ctrl) return forSquare ? AnnotationColor.Orange : AnnotationColor.Red;
+        return forSquare ? AnnotationColor.Red : AnnotationColor.Orange;
+    }
+#else
+    static AnnotationColor CurrentAnnotationColor(bool forSquare) =>
+        forSquare ? AnnotationColor.Red : AnnotationColor.Orange;
+#endif
 
     string? PointToSquare(SKPoint p)
     {
@@ -262,6 +342,19 @@ public class BoardView : RepaintableCanvasView
                 {
                     fill.Color = SKColor.Parse("#3b82f6").WithAlpha(135);
                     canvas.DrawRect(rect, fill);
+                }
+                if (Annotations.Highlights.Count > 0)
+                {
+                    var sqName = GameState.SquareName(idx);
+                    for (var h = 0; h < Annotations.Highlights.Count; h++)
+                    {
+                        if (Annotations.Highlights[h].Square == sqName)
+                        {
+                            fill.Color = ToSkColor(Annotations.Highlights[h].Color).WithAlpha(145);
+                            canvas.DrawRect(rect, fill);
+                            break;
+                        }
+                    }
                 }
                 if (idx == kingInCheck)
                 {
@@ -369,6 +462,115 @@ public class BoardView : RepaintableCanvasView
                 DrawArrow(canvas, g, flipped, arrow, color, arrow.IsPrimary ? 1.0f : 0.72f);
             }
         }
+
+        // User-drawn GothamChess / Chess.com-style annotation arrows (always visible,
+        // including while scrubbing history or analyzing).
+        for (var i = 0; i < Annotations.Arrows.Count; i++)
+        {
+            var a = Annotations.Arrows[i];
+            DrawAnnotationArrow(canvas, g, flipped, a.From, a.To, ToSkColor(a.Color).WithAlpha(210));
+        }
+
+        // Live preview arrow while right-dragging across squares.
+        if (rightPressSquare is not null && rightHoverSquare is not null && rightHoverSquare != rightPressSquare)
+        {
+            DrawAnnotationArrow(canvas, g, flipped, rightPressSquare, rightHoverSquare,
+                ToSkColor(rightActiveArrowColor).WithAlpha(165));
+        }
+    }
+
+    static SKColor ToSkColor(AnnotationColor c) => c switch
+    {
+        AnnotationColor.Red => SKColor.Parse("#eb4d4b"),
+        AnnotationColor.Green => SKColor.Parse("#22c55e"),
+        AnnotationColor.Blue => SKColor.Parse("#3b82f6"),
+        _ => SKColor.Parse("#f59e0b"),
+    };
+
+    static void DrawAnnotationArrow(SKCanvas canvas, Geo g, bool flipped, string fromSq, string toSq, SKColor color)
+    {
+        var from = SquareCenter(fromSq, g, flipped);
+        var to = SquareCenter(toSq, g, flipped);
+        var shaftW = g.Sq * 0.175f;
+        var headLen = g.Sq * 0.42f;
+        var headW = g.Sq * 0.48f;
+
+        if (BoardAnnotations.IsKnightMove(fromSq, toSq))
+        {
+            // Authentic L-shaped knight arrow: travel 2 squares along the longer axis,
+            // turn 90 degrees at the elbow square, then point into the destination.
+            var dxAll = to.X - from.X;
+            var dyAll = to.Y - from.Y;
+            var elbow = MathF.Abs(dxAll) > MathF.Abs(dyAll)
+                ? new SKPoint(to.X, from.Y)
+                : new SKPoint(from.X, to.Y);
+
+            var dx1 = elbow.X - from.X;
+            var dy1 = elbow.Y - from.Y;
+            var len1 = MathF.Sqrt(dx1 * dx1 + dy1 * dy1);
+            var dx2 = to.X - elbow.X;
+            var dy2 = to.Y - elbow.Y;
+            var len2 = MathF.Sqrt(dx2 * dx2 + dy2 * dy2);
+            if (len1 < 1f || len2 < 1f) return;
+
+            var u1x = dx1 / len1; var u1y = dy1 / len1;
+            var u2x = dx2 / len2; var u2y = dy2 / len2;
+
+            var start = new SKPoint(from.X + u1x * g.Sq * 0.22f, from.Y + u1y * g.Sq * 0.22f);
+            var tip = new SKPoint(to.X - u2x * g.Sq * 0.10f, to.Y - u2y * g.Sq * 0.10f);
+            var headBase = new SKPoint(tip.X - u2x * headLen, tip.Y - u2y * headLen);
+
+            using var strokePaint = new SKPaint
+            {
+                Color = color,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = shaftW,
+                StrokeCap = SKStrokeCap.Butt,
+                StrokeJoin = SKStrokeJoin.Round,
+                IsAntialias = true,
+            };
+            using var shaftPath = new SKPath();
+            shaftPath.MoveTo(start);
+            shaftPath.LineTo(elbow);
+            shaftPath.LineTo(headBase);
+            canvas.DrawPath(shaftPath, strokePaint);
+
+            var px = -u2y; var py = u2x;
+            using var headPath = new SKPath();
+            headPath.MoveTo(tip);
+            headPath.LineTo(headBase.X + px * headW / 2f, headBase.Y + py * headW / 2f);
+            headPath.LineTo(headBase.X - px * headW / 2f, headBase.Y - py * headW / 2f);
+            headPath.Close();
+            using var fillPaint = new SKPaint { Color = color, Style = SKPaintStyle.Fill, IsAntialias = true };
+            canvas.DrawPath(headPath, fillPaint);
+            return;
+        }
+
+        // Bold straight arrow (Chess.com / GothamChess proportions).
+        var dx = to.X - from.X;
+        var dy = to.Y - from.Y;
+        var len = MathF.Sqrt(dx * dx + dy * dy);
+        if (len < 1f) return;
+        var ux = dx / len;
+        var uy = dy / len;
+        var st = new SKPoint(from.X + ux * g.Sq * 0.22f, from.Y + uy * g.Sq * 0.22f);
+        var tp = new SKPoint(to.X - ux * g.Sq * 0.10f, to.Y - uy * g.Sq * 0.10f);
+        var bp = new SKPoint(tp.X - ux * headLen, tp.Y - uy * headLen);
+        var perpX = -uy;
+        var perpY = ux;
+        var half = shaftW / 2f;
+
+        using var path = new SKPath();
+        path.MoveTo(st.X + perpX * half, st.Y + perpY * half);
+        path.LineTo(bp.X + perpX * half, bp.Y + perpY * half);
+        path.LineTo(bp.X + perpX * headW / 2f, bp.Y + perpY * headW / 2f);
+        path.LineTo(tp.X, tp.Y);
+        path.LineTo(bp.X - perpX * headW / 2f, bp.Y - perpY * headW / 2f);
+        path.LineTo(bp.X - perpX * half, bp.Y - perpY * half);
+        path.LineTo(st.X - perpX * half, st.Y - perpY * half);
+        path.Close();
+        using var paint = new SKPaint { Color = color, Style = SKPaintStyle.Fill, IsAntialias = true };
+        canvas.DrawPath(path, paint);
     }
 
     static void DrawPiece(SKCanvas canvas, PieceArt art, Piece piece, SKRect dest, float sq)

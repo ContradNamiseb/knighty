@@ -29,6 +29,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     IReadOnlyList<MoveQuality> moveQualities = Array.Empty<MoveQuality>();
     GameReportSummary gameReport = new(0, 0, 0, 0, 0, 0, 0);
     EcoOpening? opening;
+    EngineTelemetry? whiteTelemetry;
+    EngineTelemetry? blackTelemetry;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -58,6 +60,33 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public GameReportSummary GameReport => gameReport;
     public string? PremoveFrom => premoveFrom;
     public string? PremoveTo => premoveTo;
+    public EngineTelemetry? WhiteTelemetry => whiteTelemetry;
+    public EngineTelemetry? BlackTelemetry => blackTelemetry;
+
+    public void ClearTelemetry()
+    {
+        if (whiteTelemetry is null && blackTelemetry is null) return;
+        whiteTelemetry = null;
+        blackTelemetry = null;
+        OnPropertyChanged(nameof(WhiteTelemetry));
+        OnPropertyChanged(nameof(BlackTelemetry));
+    }
+
+    public void SetSideTelemetry(Side side, EngineTelemetry? telemetry)
+    {
+        if (side == Side.White)
+        {
+            if (Equals(whiteTelemetry, telemetry)) return;
+            whiteTelemetry = telemetry;
+            OnPropertyChanged(nameof(WhiteTelemetry));
+        }
+        else
+        {
+            if (Equals(blackTelemetry, telemetry)) return;
+            blackTelemetry = telemetry;
+            OnPropertyChanged(nameof(BlackTelemetry));
+        }
+    }
 
     public void SetPremove(string? from, string? to)
     {
@@ -273,18 +302,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
         // the bar flickers between every line as updates arrive.
         if (info.MultiPv == 1)
         {
+            var tel = EngineTelemetry.FromEngineInfo(info);
             EvalText = info.ScoreText;
-            EngineText = $"{info.Engine} · depth {info.Depth} · {(info.Nodes ?? 0) / 1000} kn · {pv}";
+            var stats = tel.FormatBarText();
+            EngineText = string.IsNullOrEmpty(pv) ? $"{info.Engine} · {stats}" : $"{info.Engine} · {stats} · {pv}";
+            SetSideTelemetry(State.SideToMove, tel);
             RecordEvalWhitePov(new UciScore(info.IsMate, info.ScoreValue, info.Bound));
         }
     }
 
     // Playing-engine info (no MultiPV list pollution).
-    public void ApplyPlayInfo(EngineInfo info)
+    public void ApplyPlayInfo(EngineInfo info, Side? explicitSide = null)
     {
+        var tel = EngineTelemetry.FromEngineInfo(info);
         EvalText = info.ScoreText;
         var pv = info.PvSan.Count > 0 ? string.Join(' ', info.PvSan) : string.Join(' ', info.Pv);
-        EngineText = $"{info.Engine} · depth {info.Depth} · {(info.Nodes ?? 0) / 1000} kn · {pv}";
+        var stats = tel.FormatBarText();
+        EngineText = string.IsNullOrEmpty(pv) ? $"{info.Engine} · {stats}" : $"{info.Engine} · {stats} · {pv}";
+        var targetSide = explicitSide ?? (info.Engine == "engineA" ? Side.White
+            : info.Engine == "engineB" ? Side.Black
+            : State.SideToMove);
+        SetSideTelemetry(targetSide, tel);
         RecordEvalWhitePov(new UciScore(info.IsMate, info.ScoreValue, info.Bound));
     }
 
