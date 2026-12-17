@@ -122,18 +122,18 @@
                             </CollectionView.ItemTemplate>
                         </CollectionView>
 
-                        <Grid ColumnDefinitions="84,*" ColumnSpacing="6" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="5">
+                        <Grid ColumnDefinitions="78,*" ColumnSpacing="4" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="5">
                             <Label Text="Type" FontSize="11" VerticalOptions="Center" />
                             <Picker Grid.Column="1" x:Name="TypePicker" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" />
 
                             <Label Grid.Row="1" Text="Rounds / games" FontSize="11" VerticalOptions="Center" />
-                            <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Spacing="4">
-                                <Entry x:Name="RoundsEntry" Text="1" WidthRequest="46" Keyboard="Numeric" FontSize="11" />
-                                <Entry x:Name="GamesEntry" Text="2" WidthRequest="46" Keyboard="Numeric" FontSize="11" />
+                            <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Spacing="3">
+                                <Entry x:Name="RoundsEntry" Text="1" WidthRequest="40" MinimumWidthRequest="34" Keyboard="Numeric" FontSize="11" />
+                                <Entry x:Name="GamesEntry" Text="2" WidthRequest="40" MinimumWidthRequest="34" Keyboard="Numeric" FontSize="11" />
                                 <Label Text="TC" FontSize="11" VerticalOptions="Center" />
-                                <Entry x:Name="TcEntry" Text="10+0.1" WidthRequest="74" FontSize="11" />
+                                <Entry x:Name="TcEntry" Text="10+0.1" WidthRequest="68" MinimumWidthRequest="48" FontSize="11" />
                                 <Label Text="Conc." FontSize="11" VerticalOptions="Center" />
-                                <Entry x:Name="ConcEntry" Text="1" WidthRequest="40" Keyboard="Numeric" FontSize="11" />
+                                <Entry x:Name="ConcEntry" Text="1" WidthRequest="38" MinimumWidthRequest="32" Keyboard="Numeric" FontSize="11" />
                             </HorizontalStackLayout>
 
                             <Label Grid.Row="2" Text="Opening book" FontSize="11" VerticalOptions="Center" />

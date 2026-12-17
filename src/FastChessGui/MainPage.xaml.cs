@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using FastChessGui.Models;
 using FastChessGui.Services;
@@ -21,6 +21,8 @@ public partial class MainPage : ContentPage
     readonly NotationRowPool notationPool;
     int consoleFlushScheduled;
     int infoFlushScheduled;
+    long lastInfoFlushTicks;
+    const int EngineInfoFlushMs = 500;
     FastChessSession? session;
     IDispatcherTimer? clockTimer;
 
@@ -130,7 +132,7 @@ public partial class MainPage : ContentPage
             analysisOn = false;
             AnalyzeButton.Text = "Analyze";
             try { await session.EngineStopAsync("analysis"); } catch { }
-            vm.ResetAnalysis();
+            ResetAnalysisUi();
             ApplyTheme();
         }
         try
@@ -166,7 +168,7 @@ public partial class MainPage : ContentPage
             vm.SetPlyEvals(game.PlyEvals);
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
-            EvalGraph.InvalidateSurface();
+            EvalGraph.Repaint();
             vm.SetStatus($"{game.White} vs {game.Black} ({game.Result}) — ready on Main Board.");
         }
         catch (Exception ex)
@@ -193,10 +195,28 @@ public partial class MainPage : ContentPage
         if (keysHooked || Handler?.PlatformView is not Microsoft.UI.Xaml.UIElement el)
             return;
         keysHooked = true;
+        static bool TextInputFocused(Microsoft.UI.Xaml.UIElement root)
+        {
+            if (root.XamlRoot is not { } xamlRoot)
+                return false;
+            var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(xamlRoot);
+            // Let text entries and pickers handle their own keys (typing 'f' or
+            // Home/End/arrows inside a text box must not flip or scrub the board).
+            return focused is Microsoft.UI.Xaml.Controls.TextBox
+                or Microsoft.UI.Xaml.Controls.PasswordBox
+                or Microsoft.UI.Xaml.Controls.AutoSuggestBox
+                or Microsoft.UI.Xaml.Controls.ComboBox;
+        }
         void Add(Windows.System.VirtualKey key, Action action)
         {
             var accel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = key };
-            accel.Invoked += (_, e) => { e.Handled = true; action(); };
+            accel.Invoked += (_, e) =>
+            {
+                if (TextInputFocused(el))
+                    return;
+                e.Handled = true;
+                action();
+            };
             el.KeyboardAccelerators.Add(accel);
         }
         Add(Windows.System.VirtualKey.F, FlipBoard);
@@ -228,9 +248,9 @@ public partial class MainPage : ContentPage
         RefreshHistory();
         UpdatePlayerBars();
         UpdateClocks();
-        Board.InvalidateSurface();
-        EvalBar.InvalidateSurface();
-        EvalGraph.InvalidateSurface();
+        Board.Repaint();
+        EvalBar.Repaint();
+        EvalGraph.Repaint();
         SyncAllLabels();
         if (isMove)
         {
@@ -420,8 +440,8 @@ public partial class MainPage : ContentPage
         RefreshHistory();
         UpdatePlayerBars();
         UpdateClocks();
-        Board.InvalidateSurface();
-        EvalBar.InvalidateSurface();
+        Board.Repaint();
+        EvalBar.Repaint();
     }
 
     void SyncAllLabels()
@@ -439,7 +459,7 @@ public partial class MainPage : ContentPage
         {
             case nameof(MainViewModel.EvalText):
                 EvalLabel.Text = vm.EvalText;
-                EvalBar.InvalidateSurface();
+                EvalBar.Repaint();
                 break;
             case nameof(MainViewModel.EngineText): EngineLabel.Text = vm.EngineText; break;
             case nameof(MainViewModel.AnalysisText):
@@ -449,7 +469,7 @@ public partial class MainPage : ContentPage
             case nameof(MainViewModel.StatusText): FooterLabel.Text = vm.StatusText; break;
             case nameof(MainViewModel.Selected):
             case nameof(MainViewModel.State):
-                Board.InvalidateSurface();
+                Board.Repaint();
                 break;
         }
     }
@@ -466,15 +486,6 @@ public partial class MainPage : ContentPage
         ? (OpponentPicker.SelectedItem as string ?? "Engine B")
         : importedBlackName ?? (playerSide == Side.Black ? "Human" : EngineName());
 
-    static string CapturedGlyphs(IReadOnlyList<PieceKind> list, bool capturedWhitePieces)
-    {
-        if (list.Count == 0) return string.Empty;
-        var map = capturedWhitePieces
-            ? new[] { "♕", "♖", "♗", "♘", "♙" }
-            : new[] { "♛", "♜", "♝", "♞", "♟" };
-        return string.Concat(list.Select(k => map[(int)k]));
-    }
-
     void UpdatePlayerBars()
     {
         var mat = MaterialTracker.Compute(vm.State);
@@ -483,19 +494,19 @@ public partial class MainPage : ContentPage
         if (topIsWhite)
         {
             TopNameLabel.Text = WhiteName();
-            TopCapturedLabel.Text = CapturedGlyphs(mat.WhiteCaptured, false);
+            TopCapturedLabel.Text = MaterialTracker.CapturedGlyphs(mat.WhiteCaptured, false);
             TopAdvLabel.Text = mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty;
             BottomNameLabel.Text = BlackName();
-            BottomCapturedLabel.Text = CapturedGlyphs(mat.BlackCaptured, true);
+            BottomCapturedLabel.Text = MaterialTracker.CapturedGlyphs(mat.BlackCaptured, true);
             BottomAdvLabel.Text = mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty;
         }
         else
         {
             TopNameLabel.Text = BlackName();
-            TopCapturedLabel.Text = CapturedGlyphs(mat.BlackCaptured, true);
+            TopCapturedLabel.Text = MaterialTracker.CapturedGlyphs(mat.BlackCaptured, true);
             TopAdvLabel.Text = mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty;
             BottomNameLabel.Text = WhiteName();
-            BottomCapturedLabel.Text = CapturedGlyphs(mat.WhiteCaptured, false);
+            BottomCapturedLabel.Text = MaterialTracker.CapturedGlyphs(mat.WhiteCaptured, false);
             BottomAdvLabel.Text = mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty;
         }
 
@@ -588,13 +599,13 @@ public partial class MainPage : ContentPage
         {
             if (CanPlay() && vm.LegalMoves.Any(m => m.StartsWith(square, StringComparison.Ordinal)))
                 vm.SelectSquare(square);
-            Board.InvalidateSurface();
+            Board.Repaint();
             return;
         }
         if (square == vm.Selected)
         {
             vm.SelectSquare(null);
-            Board.InvalidateSurface();
+            Board.Repaint();
             return;
         }
         if (vm.LegalMoves.Any(m => m.Length >= 4 && m.StartsWith(vm.Selected, StringComparison.Ordinal) &&
@@ -608,7 +619,7 @@ public partial class MainPage : ContentPage
             vm.SelectSquare(square);
         else
             vm.SelectSquare(null);
-        Board.InvalidateSurface();
+        Board.Repaint();
     }
 
     void OnMoveDropped(string from, string to) => _ = TryHumanMoveAsync(from, to);
@@ -662,14 +673,14 @@ public partial class MainPage : ContentPage
 
     async Task TryHumanMoveAsync(string from, string to)
     {
-        if (!CanPlay()) { Board.InvalidateSurface(); return; }
+        if (!CanPlay()) { Board.Repaint(); return; }
         watchShown = false;
         var candidates = vm.LegalMoves.Where(m => m.StartsWith(from + to, StringComparison.Ordinal)).ToList();
         if (candidates.Count == 0)
         {
             vm.SelectSquare(null);
             vm.SetStatus($"Illegal move: {from}{to}");
-            Board.InvalidateSurface();
+            Board.Repaint();
             return;
         }
         var uci = from + to;
@@ -679,7 +690,7 @@ public partial class MainPage : ContentPage
             if (string.IsNullOrEmpty(choice) || choice == "Cancel")
             {
                 vm.SelectSquare(null);
-                Board.InvalidateSurface();
+                Board.Repaint();
                 return;
             }
             uci += choice switch { "Rook" => "r", "Bishop" => "b", "Knight" => "n", _ => "q" };
@@ -698,7 +709,7 @@ public partial class MainPage : ContentPage
         catch (Exception ex)
         {
             vm.SetStatus(ex.Message);
-            Board.InvalidateSurface();
+            Board.Repaint();
         }
     }
 
@@ -745,8 +756,8 @@ public partial class MainPage : ContentPage
             AnalyzeButton.Text = "Analyze";
             ApplyTheme();
             try { await session.EngineStopAsync("analysis"); } catch { }
-            vm.ResetAnalysis();
-            Board.InvalidateSurface();
+            ResetAnalysisUi();
+            Board.Repaint();
             vm.SetStatus("Analysis stopped.");
             return;
         }
@@ -775,7 +786,7 @@ public partial class MainPage : ContentPage
             analysisOn = true;
             AnalyzeButton.Text = "Stop analysis";
             ApplyTheme();
-            vm.ResetAnalysis();
+            ResetAnalysisUi();
             await session.EngineGoAsync("analysis", infinite: true, multiPv: SelectedMultiPv());
             vm.SetStatus($"Analyzing with MultiPV {SelectedMultiPv()}…");
         }
@@ -794,7 +805,7 @@ public partial class MainPage : ContentPage
         try
         {
             await session.EngineStopAsync("analysis");
-            vm.ResetAnalysis();
+            ResetAnalysisUi();
             await session.EngineGoAsync("analysis", infinite: true, multiPv: SelectedMultiPv());
         }
         catch (Exception ex)
@@ -817,8 +828,8 @@ public partial class MainPage : ContentPage
             analysisOn = false;
             AnalyzeButton.Text = "Analyze";
             try { await session.EngineStopAsync("analysis"); } catch { }
-            vm.ResetAnalysis();
-            Board.InvalidateSurface();
+            ResetAnalysisUi();
+            Board.Repaint();
         }
         try
         {
@@ -858,7 +869,7 @@ public partial class MainPage : ContentPage
     void OnArrowsToggled(object? sender, ToggledEventArgs e)
     {
         vm.ShowPvArrows = e.Value;
-        Board.InvalidateSurface();
+        Board.Repaint();
         vm.SetStatus(e.Value ? "PV arrows on." : "PV arrows off.");
     }
 
@@ -1079,7 +1090,7 @@ public partial class MainPage : ContentPage
             if (playAsChoice == "Random")
                 playerSide = ResolveHumanSide();
             ResetClocksForTc();
-            vm.ResetAnalysis();
+            ResetAnalysisUi();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
@@ -1093,17 +1104,17 @@ public partial class MainPage : ContentPage
     void FlipBoard()
     {
         vm.Flip();
-        Board.InvalidateSurface();
-        EvalBar.InvalidateSurface();
+        Board.Repaint();
+        EvalBar.Repaint();
         UpdatePlayerBars();
         UpdateClocks();
     }
 
     void OnFlipClicked(object? sender, EventArgs e) => FlipBoard();
 
-    async void OnEnginesClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(EnginesPage));
+    async void OnEnginesClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync("//EnginesPage");
 
-    async void OnTournamentClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(TournamentPage));
+    async void OnTournamentClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync("//TournamentPage");
 
     void ScrubTo(int ply)
     {
@@ -1111,7 +1122,7 @@ public partial class MainPage : ContentPage
         vm.ShowPly(ply);
         RefreshHistory();
         UpdatePlayerBars();
-        Board.InvalidateSurface();
+        Board.Repaint();
     }
 
     void OnLiveClicked(object? sender, EventArgs e) => ScrubTo(vm.History.Count);
@@ -1291,7 +1302,9 @@ public partial class MainPage : ContentPage
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
-            vm.SetStatus("Position set from FEN.");
+            vm.SetStatus(st.GameOver
+                ? $"Game over: {st.Result} ({st.Termination})"
+                : "Position set from FEN.");
         }
         catch (Exception ex) { vm.SetStatus($"FEN rejected: {ex.Message}"); }
     }
@@ -1501,15 +1514,51 @@ public partial class MainPage : ContentPage
         }
     }
 
+    void ClearPendingAnalysisInfo()
+    {
+        foreach (var key in pendingEngineInfo.Keys)
+            if (key.Engine == "analysis")
+                pendingEngineInfo.TryRemove(key, out _);
+    }
+
+    void ResetAnalysisUi()
+    {
+        ClearPendingAnalysisInfo();
+        vm.ResetAnalysis();
+    }
+
     void QueueEngineInfo(EngineInfo info)
     {
         pendingEngineInfo[(info.Engine, info.MultiPv)] = info;
-        if (Interlocked.Exchange(ref infoFlushScheduled, 1) == 0)
+        ScheduleEngineInfoFlush();
+    }
+
+    // Coalesce high-rate UCI info into ~2 UI updates/sec: each update repaints
+    // the board arrow/eval bar/graph surfaces, so unthrottled engine streams
+    // churn large canvas buffers and inflate native memory during long analysis.
+    void ScheduleEngineInfoFlush()
+    {
+        if (Interlocked.Exchange(ref infoFlushScheduled, 1) != 0)
+            return;
+        var last = Volatile.Read(ref lastInfoFlushTicks);
+        var elapsedMs = last == 0 ? EngineInfoFlushMs
+            : (Stopwatch.GetTimestamp() - last) * 1000.0 / Stopwatch.Frequency;
+        var delayMs = (int)Math.Max(0, EngineInfoFlushMs - elapsedMs);
+        if (delayMs <= 0)
+        {
             MainThread.BeginInvokeOnMainThread(FlushEngineInfo);
+            return;
+        }
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(delayMs).ConfigureAwait(false);
+            MainThread.BeginInvokeOnMainThread(FlushEngineInfo);
+        });
     }
 
     void FlushEngineInfo()
     {
+        var analysisAllowed = analysisOn;
         try
         {
             var any = false;
@@ -1517,25 +1566,40 @@ public partial class MainPage : ContentPage
             {
                 if (pendingEngineInfo.TryRemove(key, out var info))
                 {
-                    if (info.Engine == "analysis") vm.UpdateAnalysis(info);
+                    if (info.Engine == "analysis")
+                    {
+                        // Drop stale analysis info that raced with Stop analysis
+                        // (otherwise an old throttle flush repopulates cleared UI).
+                        if (!analysisAllowed) continue;
+                        vm.UpdateAnalysis(info);
+                    }
                     else vm.ApplyPlayInfo(info);
                     any = true;
                 }
             }
+            Volatile.Write(ref lastInfoFlushTicks, Stopwatch.GetTimestamp());
             if (any)
                 SyncAllLabels();
         }
         finally
         {
             Interlocked.Exchange(ref infoFlushScheduled, 0);
-            if (!pendingEngineInfo.IsEmpty && Interlocked.Exchange(ref infoFlushScheduled, 1) == 0)
-                MainThread.BeginInvokeOnMainThread(FlushEngineInfo);
+            if (!pendingEngineInfo.IsEmpty)
+                ScheduleEngineInfoFlush();
         }
     }
 
     void TickClock()
     {
         if (!pageVisible)
+        {
+            lastClockTickTicks = Stopwatch.GetTimestamp();
+            return;
+        }
+        // Infinite analysis is a side mode: pause the local game clock so a
+        // 5-minute analysis session cannot flag the game on time. Resetting
+        // lastClockTickTicks keeps the paused interval out of the next tick.
+        if (analysisOn)
         {
             lastClockTickTicks = Stopwatch.GetTimestamp();
             return;

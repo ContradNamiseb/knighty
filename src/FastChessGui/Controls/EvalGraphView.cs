@@ -9,7 +9,7 @@ namespace FastChessGui.Controls;
 // Eval-over-plies graph (White POV): themed card, 0.0 baseline, white area
 // above / black area below, accent curve, marker at ViewingPly, and
 // click-to-scrub (fires PlySelected with the nearest ply 0..N).
-public class EvalGraphView : SKCanvasView
+public class EvalGraphView : RepaintableCanvasView
 {
     static readonly SKTypeface ConsolasFace = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
 
@@ -44,7 +44,7 @@ public class EvalGraphView : SKCanvasView
         if (e.PropertyName is nameof(MainViewModel.EvalPoints)
             or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.Theme)
             or nameof(MainViewModel.BoardState))
-            InvalidateSurface();
+            Repaint();
     }
 
     protected override void OnHandlerChanging(HandlerChangingEventArgs args)

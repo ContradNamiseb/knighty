@@ -132,21 +132,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     // Live tournament watch: score is already White POV (-events contract),
     // and only the primary PV arrow is shown for the side to move.
+    // recordPlyEval=false lets callers that immediately SetPlyEvals avoid a
+    // redundant EvalPoints/Arrows notification storm on thinking updates.
     public void ApplyWatchInfo(string? engine, UciScore? score, int depth, long? nodes,
-        IReadOnlyList<string> pv)
+        IReadOnlyList<string> pv, bool recordPlyEval = true)
     {
         EvalText = score is null ? "+0.00" : FormatScoreWhitePov(score, Side.White);
-        if (score is not null)
+        if (score is not null && recordPlyEval)
             RecordEvalWhitePov(score);
         var label = string.IsNullOrEmpty(engine) ? "Waiting for engines…" : engine!;
         if (depth > 0) label += $" · depth {depth}";
         if (nodes is > 0) label += $" · {nodes.Value / 1000} kn";
         if (pv.Count > 0) label += $" · {string.Join(' ', pv.Take(6))}";
         EngineText = label;
-        arrows.Clear();
         var arrow = BoardArrows.FromPv(1, pv);
-        if (arrow is not null) arrows[1] = arrow;
-        OnPropertyChanged(nameof(Arrows));
+        var old = arrows.TryGetValue(1, out var existing) ? existing : null;
+        if (!Equals(old, arrow))
+        {
+            arrows.Clear();
+            if (arrow is not null) arrows[1] = arrow;
+            OnPropertyChanged(nameof(Arrows));
+        }
     }
 
     public void ResetAnalysis()
@@ -195,6 +201,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (ply <= 0)
             return;
         while (plyEvals.Count < ply) plyEvals.Add(null);
+        var old = plyEvals[ply - 1];
+        if (Equals(old, score))
+            return;
         plyEvals[ply - 1] = score;
         OnPropertyChanged(nameof(PlyEvals));
         OnPropertyChanged(nameof(EvalPoints));
@@ -207,9 +216,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
         analysisLines[info.MultiPv] = $"{info.MultiPv}. {info.ScoreText}  d{info.Depth}  {pv}";
         AnalysisText = string.Join('\n', analysisLines.OrderBy(kv => kv.Key).Select(kv => kv.Value));
         var arrow = BoardArrows.FromPv(info.MultiPv, info.Pv);
-        if (arrow is null) arrows.Remove(info.MultiPv);
-        else arrows[info.MultiPv] = arrow;
-        OnPropertyChanged(nameof(Arrows));
+        var old = arrows.TryGetValue(info.MultiPv, out var existing) ? existing : null;
+        if (!Equals(old, arrow))
+        {
+            if (arrow is null) arrows.Remove(info.MultiPv);
+            else arrows[info.MultiPv] = arrow;
+            OnPropertyChanged(nameof(Arrows));
+        }
         // Only MultiPV line 1 drives the eval bar/engine header, otherwise
         // the bar flickers between every line as updates arrive.
         if (info.MultiPv == 1)
@@ -237,7 +250,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string AnalysisText
     {
         get => analysisText;
-        private set { analysisText = value; OnPropertyChanged(); }
+        private set
+        {
+            if (analysisText == value) return;
+            analysisText = value;
+            OnPropertyChanged();
+        }
     }
 
     // The board under the user's eyes: the active tournament game, or the
@@ -276,14 +294,24 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string EvalText
     {
         get => evalText;
-        private set { evalText = value; OnPropertyChanged(); }
+        private set
+        {
+            if (evalText == value) return;
+            evalText = value;
+            OnPropertyChanged();
+        }
     }
 
     string engineText = "No engine attached.";
     public string EngineText
     {
         get => engineText;
-        private set { engineText = value; OnPropertyChanged(); }
+        private set
+        {
+            if (engineText == value) return;
+            engineText = value;
+            OnPropertyChanged();
+        }
     }
 
     string statusText = "Ready.";

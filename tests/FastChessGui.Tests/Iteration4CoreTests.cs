@@ -172,6 +172,12 @@ public class Iteration4CoreTests
         Assert.Equal("black", prefix1.Side);
         Assert.Equal("ongoing", prefix1.Result);
         Assert.False(prefix1.GameOver);
+        // Live history is exposed directly; a prefix snapshot stays frozen.
+        Assert.Same(g.History, g.ToBoardState().History);
+        Assert.NotSame(g.History, prefix1.History);
+        Assert.Equal(3, g.History.Count);
+        Assert.Equal("exd5", g.History[2].San);
+        Assert.Equal(AfterExd5, g.History[2].Fen);
 
         var prefix0 = g.ToBoardState(0);
         Assert.Empty(prefix0.History);
@@ -225,6 +231,37 @@ public class Iteration4CoreTests
         // Shrinking (takeback/new position) trims to history length.
         vm.ApplyBoardState(State(1));
         Assert.Single(vm.PlyEvals);
+    }
+
+    [Fact]
+    public void MainViewModel_WatchThinkingSkipsGraphChurnWhenRequested()
+    {
+        var vm = MainViewModelTestsHelpers.Create();
+        vm.ApplyBoardState(State(2));
+        var changed = new List<string>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
+
+        vm.ApplyWatchInfo("Lc0", new UciScore(false, 55, null), 12, 1000,
+            new[] { "e2e4", "e7e5" }, recordPlyEval: false);
+        Assert.Equal("+0.55", vm.EvalText);
+        Assert.Contains("depth 12", vm.EngineText);
+        Assert.Null(vm.PlyEvals[1]);
+        Assert.DoesNotContain(nameof(MainViewModel.EvalPoints), changed);
+        Assert.Contains(nameof(MainViewModel.Arrows), changed);
+
+        // Repeated identical info must not re-notify the labels/arrow.
+        changed.Clear();
+        vm.ApplyWatchInfo("Lc0", new UciScore(false, 55, null), 12, 1000,
+            new[] { "e2e4", "e7e5" }, recordPlyEval: false);
+        Assert.Empty(changed);
+
+        // Recording the same current-ply score is also a no-op.
+        vm.RecordEvalWhitePov(new UciScore(false, 20, null));
+        var before = vm.EvalPoints[1].Value;
+        changed.Clear();
+        vm.RecordEvalWhitePov(new UciScore(false, 20, null));
+        Assert.Equal(before, vm.EvalPoints[1].Value);
+        Assert.DoesNotContain(nameof(MainViewModel.EvalPoints), changed);
     }
 }
 

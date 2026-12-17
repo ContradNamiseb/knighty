@@ -26,6 +26,18 @@ public partial class TournamentPage : ContentPage
     bool running;
     bool themeSubscribed;
     bool windowHooked;
+    long lastWatchInfoTick;
+    bool watchBarColorsValid;
+    string? watchBarTheme;
+    bool watchBarTopIsWhite;
+    bool watchBarTopActive;
+    bool watchBarBottomActive;
+    bool watchStyleValid;
+    string? watchStyleTheme;
+    bool watchStyleTopIsWhite;
+    SolidColorBrush? watchBorderBrush;
+    string? watchBrushTheme;
+    long lastNotationScrollTick;
     int gamesPlayed;
     int totalGames;
     int? watchedGameId;
@@ -48,7 +60,8 @@ public partial class TournamentPage : ContentPage
         WatchEvalGraph.PlySelected += OnWatchGraphPlySelected;
         watchVm.PropertyChanged += OnWatchVmPropertyChanged;
         watchNotationPool = new NotationRowPool(WatchNotationRows, OnWatchNotationCellClicked,
-            "No game selected yet.", numColWidth: 28, fontSize: 11, rowHeight: 22);
+            "No game selected yet.", numColWidth: 28, fontSize: 11, rowHeight: 22, highlightActive: false,
+            preallocateRows: NotationRowPool.MaxRenderedRows);
         emptyGamesLabel = new Label
         {
             Text = "No games yet.",
@@ -78,6 +91,10 @@ public partial class TournamentPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        // Shell keeps this page alive for reuse; reset transient tournament /
+        // watch state on every visit so a previous run never leaks into a new one.
+        if (!running && runner is null)
+            ResetForEntry();
         if (!themeSubscribed)
         {
             AppState.Themes.Changed += OnThemeChanged;
@@ -91,8 +108,48 @@ public partial class TournamentPage : ContentPage
         registry.Reload();
         EngineList.ItemsSource = registry.Engines.ToList();
         ApplyTheme();
-        WatchBoard.InvalidateSurface();
-        WatchEvalBar.InvalidateSurface();
+        WatchBoard.Repaint();
+        WatchEvalBar.Repaint();
+    }
+
+    void ResetForEntry()
+    {
+        ResetWatchView();
+        standings.Clear();
+        latestStandings = null;
+        gamesPlayed = 0;
+        totalGames = 0;
+        SprtBar.Status = null;
+        SprtBar.IsVisible = false;
+        SprtBar.Repaint();
+        showCrosstable = false;
+        ApplyStandingsMode();
+        RefreshCrosstable();
+        StatusLabel.Text = string.Empty;
+        StartButton.IsEnabled = true;
+        StopButton.IsEnabled = false;
+        TypePicker.SelectedIndex = 0;
+        BookFormatPicker.SelectedIndex = 0;
+        RoundsEntry.Text = "1";
+        GamesEntry.Text = "2";
+        TcEntry.Text = "10+0.1";
+        ConcEntry.Text = "1";
+        BookEntry.Text = string.Empty;
+        PgnEntry.Text = string.Empty;
+        ConfigOutEntry.Text = string.Empty;
+        ConfigEntry.Text = string.Empty;
+        DrawCheck.IsChecked = false;
+        DrawMoveEntry.Text = "40";
+        DrawCountEntry.Text = "8";
+        DrawScoreEntry.Text = "10";
+        ResignCheck.IsChecked = false;
+        ResignCountEntry.Text = "3";
+        ResignScoreEntry.Text = "600";
+        SprtCheck.IsChecked = false;
+        Elo0Entry.Text = "0";
+        Elo1Entry.Text = "5";
+        AlphaEntry.Text = "0.05";
+        BetaEntry.Text = "0.05";
     }
 
     protected override async void OnDisappearing()
@@ -170,14 +227,14 @@ public partial class TournamentPage : ContentPage
             WatchNotationScroll.BackgroundColor = panel;
             StandingsList.BackgroundColor = panel;
             SprtBar.Theme = t;
-            SprtBar.InvalidateSurface();
+            SprtBar.Repaint();
             SyncWatchTheme();
             ApplyStandingsMode();
             if (showCrosstable)
                 RefreshCrosstable();
-            WatchBoard.InvalidateSurface();
-            WatchEvalBar.InvalidateSurface();
-            WatchEvalGraph.InvalidateSurface();
+            WatchBoard.Repaint();
+            WatchEvalBar.Repaint();
+            WatchEvalGraph.Repaint();
         }
         catch { }
     }
@@ -195,7 +252,7 @@ public partial class TournamentPage : ContentPage
             RefreshWatchNotation(null);
         }
         RefreshGamesList();
-        WatchEvalGraph.InvalidateSurface();
+        WatchEvalGraph.Repaint();
     }
 
     void SyncWatchLabel(string? name)
@@ -204,7 +261,7 @@ public partial class TournamentPage : ContentPage
         {
             case nameof(MainViewModel.EvalText):
                 WatchEvalLabel.Text = watchVm.EvalText;
-                WatchEvalBar.InvalidateSurface();
+                WatchEvalBar.Repaint();
                 break;
             case nameof(MainViewModel.EngineText):
                 WatchEngineLabel.Text = watchVm.EngineText;
@@ -213,13 +270,13 @@ public partial class TournamentPage : ContentPage
             case nameof(MainViewModel.State):
             case nameof(MainViewModel.Arrows):
             case nameof(MainViewModel.Theme):
-                WatchBoard.InvalidateSurface();
+                WatchBoard.Repaint();
                 break;
         }
     }
 
     async void OnBackClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync("..");
+        await Shell.Current.GoToAsync("//MainPage");
 
     void OnFlipWatchClicked(object? sender, EventArgs e)
     {
@@ -228,8 +285,8 @@ public partial class TournamentPage : ContentPage
             UpdateWatchBars(g);
         else
             ResetWatchBars();
-        WatchBoard.InvalidateSurface();
-        WatchEvalBar.InvalidateSurface();
+        WatchBoard.Repaint();
+        WatchEvalBar.Repaint();
     }
 
     async void OnBrowseBook(object? sender, EventArgs e)
@@ -356,7 +413,7 @@ public partial class TournamentPage : ContentPage
             latestStandings = null;
             SprtBar.Status = null;
             SprtBar.IsVisible = false;
-            SprtBar.InvalidateSurface();
+            SprtBar.Repaint();
             if (showCrosstable)
                 RefreshCrosstable();
             gamesPlayed = 0;
@@ -501,7 +558,8 @@ public partial class TournamentPage : ContentPage
                     moved.ApplyMove(m);
                     if (watchedGameId == m.Game)
                     {
-                        watchPly = null;
+                        // Keep a user-selected review ply while the game runs;
+                        // only auto-follow (watchPly == null) advances with play.
                         boardDirty = true;
                     }
                     gamesDirty = true;
@@ -520,7 +578,6 @@ public partial class TournamentPage : ContentPage
                     finished.Finish(f);
                 if (watchedGameId == f.Game)
                 {
-                    watchPly = null;
                     boardDirty = true;
                 }
                 gamesDirty = true;
@@ -530,7 +587,6 @@ public partial class TournamentPage : ContentPage
                     aborted.Abort(a);
                 if (watchedGameId == a.Game)
                 {
-                    watchPly = null;
                     boardDirty = true;
                 }
                 gamesDirty = true;
@@ -542,10 +598,9 @@ public partial class TournamentPage : ContentPage
                 SprtBar.Status = st.SprtEnabled ? st.Sprt : null;
                 SprtBar.IsVisible = st.SprtEnabled && st.Sprt is not null;
                 SprtBar.Theme = AppState.Themes.Current;
-                SprtBar.InvalidateSurface();
+                SprtBar.Repaint();
                 if (showCrosstable)
-                    if (showCrosstable)
-                RefreshCrosstable();
+                    RefreshCrosstable();
                 standings.Clear();
                 var ordered = st.Engines.OrderByDescending(e => e.Score).ThenByDescending(e => e.Elo).ToList();
                 for (var i = 0; i < ordered.Count; i++)
@@ -572,8 +627,11 @@ public partial class TournamentPage : ContentPage
         foreach (var btn in gameButtons.Values)
         {
             btn.Clicked -= OnGameRowClicked;
-            UiHelpers.DisconnectSubtree(btn);
+            // Detach from the visual tree BEFORE disconnecting the handler:
+            // removing a handlerless child from a live Layout throws
+            // "MauiContext should have been set on parent." on WinUI.
             GamesList.Children.Remove(btn);
+            UiHelpers.DisconnectSubtree(btn);
         }
         gameButtons.Clear();
         emptyGamesLabel.IsVisible = true;
@@ -586,6 +644,7 @@ public partial class TournamentPage : ContentPage
         watchedGameId = null;
         autoFollow = true;
         watchPly = null;
+        lastWatchInfoTick = 0;
         OpenAnalysisButton.IsEnabled = false;
         watchVm.ResetAnalysis();
         watchVm.ApplyBoardState(ChessBoardState.Empty);
@@ -596,9 +655,9 @@ public partial class TournamentPage : ContentPage
         ResetWatchBars();
         RefreshWatchNotation(null);
         RefreshGamesList();
-        WatchBoard.InvalidateSurface();
-        WatchEvalBar.InvalidateSurface();
-        WatchEvalGraph.InvalidateSurface();
+        WatchBoard.Repaint();
+        WatchEvalBar.Repaint();
+        WatchEvalGraph.Repaint();
     }
 
     void OnGameRowClicked(object? sender, EventArgs e)
@@ -625,15 +684,16 @@ public partial class TournamentPage : ContentPage
         watchVm.ApplyBoardState(g.ToBoardState(shownPly));
         if (atLive)
         {
-            watchVm.ApplyWatchInfo(g.LastEngine, g.LastScore, g.Depth, g.Nodes, g.LastPv);
+            watchVm.ApplyWatchInfo(g.LastEngine, g.LastScore, g.Depth, g.Nodes, g.LastPv, recordPlyEval: false);
         }
         else
         {
             var eval = shownPly!.Value > 0 && shownPly.Value - 1 < g.PlyEvals.Count
                 ? g.PlyEvals[shownPly.Value - 1] : null;
-            watchVm.ApplyWatchInfo(g.LastEngine, eval, 0, null, Array.Empty<string>());
+            watchVm.ApplyWatchInfo(g.LastEngine, eval, 0, null, Array.Empty<string>(), recordPlyEval: false);
         }
         watchVm.SetPlyEvals(g.PlyEvals);
+        lastWatchInfoTick = System.Diagnostics.Stopwatch.GetTimestamp();
         WatchTitleLabel.Text = !atLive
             ? $"Review · Game {g.GameId} · {g.White} vs {g.Black} · ply {shownPly}/{g.Moves.Count}"
             : g.Finished
@@ -642,9 +702,9 @@ public partial class TournamentPage : ContentPage
         OpenAnalysisButton.IsEnabled = true;
         UpdateWatchBars(g);
         RefreshWatchNotation(g);
-        WatchBoard.InvalidateSurface();
-        WatchEvalBar.InvalidateSurface();
-        WatchEvalGraph.InvalidateSurface();
+        WatchBoard.Repaint();
+        WatchEvalBar.Repaint();
+        WatchEvalGraph.Repaint();
     }
 
     void OnWatchGraphPlySelected(int ply)
@@ -677,16 +737,32 @@ public partial class TournamentPage : ContentPage
             g.White,
             g.Black,
             g.Result);
-        await Shell.Current.GoToAsync("..");
+        await Shell.Current.GoToAsync("//MainPage");
     }
 
     // Thinking updates arrive every ~200ms: only refresh eval/arrow labels and
-    // canvas surfaces, never rebuild the board state or notation rows.
+    // canvas surfaces, never rebuild the board state or notation rows. Throttle
+    // the UI refresh to ~1Hz so long soak runs stay responsive and flat.
     void SyncWatchInfo(TournamentGameState g)
     {
         if (watchedGameId != g.GameId)
             return;
-        watchVm.ApplyWatchInfo(g.LastEngine, g.LastScore, g.Depth, g.Nodes, g.LastPv);
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (lastWatchInfoTick != 0 &&
+            (now - lastWatchInfoTick) * 1000.0 / System.Diagnostics.Stopwatch.Frequency < 1000)
+            return;
+        lastWatchInfoTick = now;
+        watchVm.ApplyWatchInfo(g.LastEngine, g.LastScore, g.Depth, g.Nodes, g.LastPv, recordPlyEval: false);
+    }
+
+    static void SetText(Label label, string text)
+    {
+        if (label.Text != text) label.Text = text;
+    }
+
+    static void SetTextColor(Label label, Color color)
+    {
+        if (!Equals(label.TextColor, color)) label.TextColor = color;
     }
 
     void UpdateWatchBars(TournamentGameState? g)
@@ -700,80 +776,107 @@ public partial class TournamentPage : ContentPage
         var topIsWhite = watchVm.Flipped;
         if (topIsWhite)
         {
-            TopWatchNameLabel.Text = g.White;
-            TopWatchCapturedLabel.Text = CapturedGlyphs(mat.WhiteCaptured, false);
-            TopWatchAdvLabel.Text = mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty;
-            BottomWatchNameLabel.Text = g.Black;
-            BottomWatchCapturedLabel.Text = CapturedGlyphs(mat.BlackCaptured, true);
-            BottomWatchAdvLabel.Text = mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty;
+            SetText(TopWatchNameLabel, g.White);
+            SetText(TopWatchCapturedLabel, MaterialTracker.CapturedGlyphs(mat.WhiteCaptured, false));
+            SetText(TopWatchAdvLabel, mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty);
+            SetText(BottomWatchNameLabel, g.Black);
+            SetText(BottomWatchCapturedLabel, MaterialTracker.CapturedGlyphs(mat.BlackCaptured, true));
+            SetText(BottomWatchAdvLabel, mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty);
         }
         else
         {
-            TopWatchNameLabel.Text = g.Black;
-            TopWatchCapturedLabel.Text = CapturedGlyphs(mat.BlackCaptured, true);
-            TopWatchAdvLabel.Text = mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty;
-            BottomWatchNameLabel.Text = g.White;
-            BottomWatchCapturedLabel.Text = CapturedGlyphs(mat.WhiteCaptured, false);
-            BottomWatchAdvLabel.Text = mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty;
+            SetText(TopWatchNameLabel, g.Black);
+            SetText(TopWatchCapturedLabel, MaterialTracker.CapturedGlyphs(mat.BlackCaptured, true));
+            SetText(TopWatchAdvLabel, mat.MaterialBalance < 0 ? $"+{-mat.MaterialBalance}" : string.Empty);
+            SetText(BottomWatchNameLabel, g.White);
+            SetText(BottomWatchCapturedLabel, MaterialTracker.CapturedGlyphs(mat.WhiteCaptured, false));
+            SetText(BottomWatchAdvLabel, mat.MaterialBalance > 0 ? $"+{mat.MaterialBalance}" : string.Empty);
         }
-        TopWatchClockLabel.Text = ClockText(topIsWhite ? g.Wtime : g.Btime);
-        BottomWatchClockLabel.Text = ClockText(topIsWhite ? g.Btime : g.Wtime);
+        SetText(TopWatchClockLabel, ClockText(topIsWhite ? g.Wtime : g.Btime));
+        SetText(BottomWatchClockLabel, ClockText(topIsWhite ? g.Btime : g.Wtime));
         ApplyWatchBarColors(g, topIsWhite);
     }
 
     void ResetWatchBars()
     {
-        TopWatchNameLabel.Text = "Black";
-        BottomWatchNameLabel.Text = "White";
-        TopWatchCapturedLabel.Text = string.Empty;
-        BottomWatchCapturedLabel.Text = string.Empty;
-        TopWatchAdvLabel.Text = string.Empty;
-        BottomWatchAdvLabel.Text = string.Empty;
-        TopWatchClockLabel.Text = "--:--";
-        BottomWatchClockLabel.Text = "--:--";
+        SetText(TopWatchNameLabel, "Black");
+        SetText(BottomWatchNameLabel, "White");
+        SetText(TopWatchCapturedLabel, string.Empty);
+        SetText(BottomWatchCapturedLabel, string.Empty);
+        SetText(TopWatchAdvLabel, string.Empty);
+        SetText(BottomWatchAdvLabel, string.Empty);
+        SetText(TopWatchClockLabel, "--:--");
+        SetText(BottomWatchClockLabel, "--:--");
         ApplyWatchBarColors(null, false);
     }
 
     void ApplyWatchBarColors(TournamentGameState? g, bool topIsWhite)
     {
         var t = AppState.Themes.Current;
-        var panel = Color.FromArgb(t.Panel);
-        var card = Color.FromArgb(t.Card);
-        var border = new SolidColorBrush(Color.FromArgb(t.Border));
-        var accent = new SolidColorBrush(Color.FromArgb(t.Accent));
-        var text = Color.FromArgb(t.Text);
-        var muted = Color.FromArgb(t.Muted);
-        foreach (var bar in new[] { TopWatchBar, BottomWatchBar })
-        {
-            bar.BackgroundColor = panel;
-            bar.Stroke = border;
-        }
-        TopWatchNameLabel.TextColor = text;
-        BottomWatchNameLabel.TextColor = text;
-        TopWatchCapturedLabel.TextColor = muted;
-        BottomWatchCapturedLabel.TextColor = muted;
-        TopWatchAdvLabel.TextColor = Color.FromArgb(t.Accent);
-        BottomWatchAdvLabel.TextColor = Color.FromArgb(t.Accent);
-        foreach (var badge in new[] { TopWatchColorBadge, BottomWatchColorBadge })
-            badge.Stroke = border;
-        TopWatchColorLabel.Text = topIsWhite ? "♔" : "♚";
-        BottomWatchColorLabel.Text = topIsWhite ? "♚" : "♔";
-        TopWatchColorBadge.BackgroundColor = Color.FromArgb(topIsWhite ? t.EvalWhite : t.EvalBlack);
-        TopWatchColorLabel.TextColor = Color.FromArgb(topIsWhite ? t.EvalBlack : t.EvalWhite);
-        BottomWatchColorBadge.BackgroundColor = Color.FromArgb(topIsWhite ? t.EvalBlack : t.EvalWhite);
-        BottomWatchColorLabel.TextColor = Color.FromArgb(topIsWhite ? t.EvalWhite : t.EvalBlack);
-        foreach (var clock in new[] { TopWatchClockCard, BottomWatchClockCard })
-            clock.BackgroundColor = card;
-        TopWatchClockLabel.TextColor = text;
-        BottomWatchClockLabel.TextColor = text;
         var atLive = watchPly is null || g is null || watchPly >= g.Moves.Count;
         var sideToMove = watchVm.State.SideToMove;
         var topActive = g is { Finished: false } && atLive && sideToMove == (topIsWhite ? Side.White : Side.Black);
         var bottomActive = g is { Finished: false } && atLive && !topActive;
-        TopWatchClockCard.Stroke = topActive ? accent : border;
-        BottomWatchClockCard.Stroke = bottomActive ? accent : border;
-        TopWatchClockCard.StrokeThickness = topActive ? 2.5 : 1;
-        BottomWatchClockCard.StrokeThickness = bottomActive ? 2.5 : 1;
+
+        if (watchBrushTheme != t.Name || watchBorderBrush is null)
+        {
+            watchBrushTheme = t.Name;
+            watchBorderBrush = new SolidColorBrush(Color.FromArgb(t.Border));
+        }
+
+        // Theme/flip-only styling: only touch these controls when it changes.
+        if (!watchStyleValid || watchStyleTheme != t.Name || watchStyleTopIsWhite != topIsWhite)
+        {
+            watchStyleValid = true;
+            watchStyleTheme = t.Name;
+            watchStyleTopIsWhite = topIsWhite;
+            var border = watchBorderBrush;
+            var panel = Color.FromArgb(t.Panel);
+            var card = Color.FromArgb(t.Card);
+            var text = Color.FromArgb(t.Text);
+            var muted = Color.FromArgb(t.Muted);
+            foreach (var bar in new[] { TopWatchBar, BottomWatchBar })
+            {
+                if (!Equals(bar.BackgroundColor, panel)) bar.BackgroundColor = panel;
+                if (!ReferenceEquals(bar.Stroke, border)) bar.Stroke = border;
+            }
+            SetTextColor(TopWatchNameLabel, text);
+            SetTextColor(BottomWatchNameLabel, text);
+            SetTextColor(TopWatchCapturedLabel, muted);
+            SetTextColor(BottomWatchCapturedLabel, muted);
+            var accentColor = Color.FromArgb(t.Accent);
+            SetTextColor(TopWatchAdvLabel, accentColor);
+            SetTextColor(BottomWatchAdvLabel, accentColor);
+            foreach (var badge in new[] { TopWatchColorBadge, BottomWatchColorBadge })
+                if (!ReferenceEquals(badge.Stroke, border)) badge.Stroke = border;
+            TopWatchColorLabel.Text = topIsWhite ? "♔" : "♚";
+            BottomWatchColorLabel.Text = topIsWhite ? "♚" : "♔";
+            TopWatchColorBadge.BackgroundColor = Color.FromArgb(topIsWhite ? t.EvalWhite : t.EvalBlack);
+            TopWatchColorLabel.TextColor = Color.FromArgb(topIsWhite ? t.EvalBlack : t.EvalWhite);
+            BottomWatchColorBadge.BackgroundColor = Color.FromArgb(topIsWhite ? t.EvalBlack : t.EvalWhite);
+            BottomWatchColorLabel.TextColor = Color.FromArgb(topIsWhite ? t.EvalWhite : t.EvalBlack);
+            foreach (var clock in new[] { TopWatchClockCard, BottomWatchClockCard })
+            {
+                if (!Equals(clock.BackgroundColor, card)) clock.BackgroundColor = card;
+                if (!ReferenceEquals(clock.Stroke, border)) clock.Stroke = border;
+            }
+            SetTextColor(TopWatchClockLabel, text);
+            SetTextColor(BottomWatchClockLabel, text);
+        }
+
+        if (g is not null && watchBarColorsValid && watchBarTheme == t.Name &&
+            watchBarTopIsWhite == topIsWhite && watchBarTopActive == topActive && watchBarBottomActive == bottomActive)
+            return;
+        watchBarColorsValid = g is not null;
+        watchBarTheme = t.Name;
+        watchBarTopIsWhite = topIsWhite;
+        watchBarTopActive = topActive;
+        watchBarBottomActive = bottomActive;
+
+        var topThickness = topActive ? 2.5 : 1;
+        if (TopWatchClockCard.StrokeThickness != topThickness) TopWatchClockCard.StrokeThickness = topThickness;
+        var bottomThickness = bottomActive ? 2.5 : 1;
+        if (BottomWatchClockCard.StrokeThickness != bottomThickness) BottomWatchClockCard.StrokeThickness = bottomThickness;
     }
 
     void RefreshWatchNotation(TournamentGameState? g)
@@ -782,15 +885,21 @@ public partial class TournamentPage : ContentPage
         var emptyText = g is null ? "No game selected yet." : "No moves yet.";
         var rows = g is null || g.Moves.Count == 0
             ? Array.Empty<MovePairRow>()
-            : MovePairRow.Build(g.StartFen, g.ToBoardState().History);
+            : MovePairRow.Build(g.StartFen, g.History);
         var activePly = g is null ? 0 : (watchPly ?? g.Moves.Count);
         watchNotationPool.Sync(rows, activePly, t, emptyText);
         if (g is not null && g.Moves.Count > 0 && watchPly is null)
         {
-            Dispatcher.Dispatch(async () =>
+            var now = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (lastNotationScrollTick == 0 ||
+                (now - lastNotationScrollTick) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 400)
             {
-                try { await WatchNotationScroll.ScrollToAsync(0, WatchNotationScroll.ContentSize.Height, false); } catch { }
-            });
+                lastNotationScrollTick = now;
+                Dispatcher.Dispatch(async () =>
+                {
+                    try { await WatchNotationScroll.ScrollToAsync(0, WatchNotationScroll.ContentSize.Height, false); } catch { }
+                });
+            }
         }
     }
 
@@ -809,8 +918,8 @@ public partial class TournamentPage : ContentPage
         var accent = Color.FromArgb(t.Accent);
         var accentText = Color.FromArgb(t.AccentText);
 
-        emptyGamesLabel.TextColor = muted;
-        emptyGamesLabel.IsVisible = games.Count == 0;
+        if (!Equals(emptyGamesLabel.TextColor, muted)) emptyGamesLabel.TextColor = muted;
+        if (emptyGamesLabel.IsVisible != (games.Count == 0)) emptyGamesLabel.IsVisible = games.Count == 0;
         if (games.Count == 0)
             return;
 
@@ -838,8 +947,10 @@ public partial class TournamentPage : ContentPage
                 GamesList.Children.Add(btn);
             }
             if (btn.Text != label) btn.Text = label;
-            btn.BackgroundColor = selected ? accent : card;
-            btn.TextColor = selected ? accentText : g.Finished ? muted : text;
+            var bg = selected ? accent : card;
+            if (!Equals(btn.BackgroundColor, bg)) btn.BackgroundColor = bg;
+            var fg = selected ? accentText : g.Finished ? muted : text;
+            if (!Equals(btn.TextColor, fg)) btn.TextColor = fg;
         }
     }
 
@@ -980,15 +1091,6 @@ public partial class TournamentPage : ContentPage
             }
         }
         CrosstableHost.Children.Add(grid);
-    }
-
-    static string CapturedGlyphs(IReadOnlyList<PieceKind> list, bool capturedWhitePieces)
-    {
-        if (list.Count == 0) return string.Empty;
-        var map = capturedWhitePieces
-            ? new[] { "♕", "♖", "♗", "♘", "♙" }
-            : new[] { "♛", "♜", "♝", "♞", "♟" };
-        return string.Concat(list.Select(k => map[(int)k]));
     }
 
     static string ClockText(long? ms)

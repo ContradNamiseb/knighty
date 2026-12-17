@@ -8,7 +8,7 @@ namespace FastChessGui.Controls;
 // Slim vertical eval bar, themed with border and top/bottom numeric readouts.
 // Default orientation: White at the bottom (matches board). When the board is
 // flipped, White moves to the top so the bottom always matches the bottom player.
-public class EvalBarView : SKCanvasView
+public class EvalBarView : RepaintableCanvasView
 {
     static readonly SKTypeface ConsolasFace = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
 
@@ -35,7 +35,7 @@ public class EvalBarView : SKCanvasView
     {
         if (e.PropertyName is nameof(MainViewModel.EvalText)
             or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Theme))
-            InvalidateSurface();
+            Repaint();
     }
 
     protected override void OnHandlerChanging(HandlerChangingEventArgs args)

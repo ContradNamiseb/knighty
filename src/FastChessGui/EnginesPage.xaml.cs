@@ -28,6 +28,9 @@ public partial class EnginesPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        // Shell keeps this page alive for reuse; start each visit from a clean
+        // form just like a freshly pushed page.
+        ResetForEntry();
         registry.Reload();
         RefreshList();
         if (registry.Engines.Count == 0)
@@ -35,8 +38,22 @@ public partial class EnginesPage : ContentPage
         ApplyTheme();
     }
 
+    void ResetForEntry()
+    {
+        selected = null;
+        compliant = null;
+        allSchema = null;
+        workingValues.Clear();
+        optionRows.Clear();
+        NameEntry.Text = PathEntry.Text = ArgsEntry.Text = DirEntry.Text = string.Empty;
+        ComplianceOverlay.IsVisible = false;
+        EngineList.SelectedItem = null;
+        ShowRaw(null);
+        StatusLabel.Text = "Select an engine or add a new one, then Discover & Test.";
+    }
+
     async void OnBackClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync("..");
+        await Shell.Current.GoToAsync("//MainPage");
 
     void ApplyTheme()
     {

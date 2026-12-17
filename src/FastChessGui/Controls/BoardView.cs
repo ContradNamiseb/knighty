@@ -11,7 +11,7 @@ namespace FastChessGui.Controls;
 // Arena-style 2D board: themed frame with outer gutter coordinates, Cburnett
 // piece art, legal-move dots/rings, last-move + check highlights, PV arrows,
 // click-to-move and live drag preview. Orientation only changes via VM.Flip().
-public class BoardView : SKCanvasView
+public class BoardView : RepaintableCanvasView
 {
     static readonly SKTypeface SymbolFace = SKTypeface.FromFamilyName("Segoe UI Symbol") ?? SKTypeface.Default;
 
@@ -74,7 +74,7 @@ public class BoardView : SKCanvasView
         if (e.PropertyName is nameof(MainViewModel.State) or nameof(MainViewModel.Theme)
             or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Selected)
             or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.Arrows))
-            InvalidateSurface();
+            Repaint();
     }
 
     protected override void OnHandlerChanging(HandlerChangingEventArgs args)
@@ -123,7 +123,7 @@ public class BoardView : SKCanvasView
                 if (dragging)
                 {
                     dragPoint = e.Location;
-                    InvalidateSurface();
+                    Repaint();
                 }
                 break;
             case SKTouchAction.Released:
@@ -132,20 +132,20 @@ public class BoardView : SKCanvasView
                 pressSquare = null;
                 dragging = false;
                 dragSquare = null;
-                if (from is null) { InvalidateSurface(); return; }
+                if (from is null) { Repaint(); return; }
                 var to = PointToSquare(e.Location);
                 if (to is not null && to != from && ViewModel.State[from] is not null)
                     MoveDropped?.Invoke(from, to);
                 else if (to is not null)
                     SquareTapped?.Invoke(to);
-                InvalidateSurface();
+                Repaint();
                 break;
             case SKTouchAction.Cancelled:
                 e.Handled = true;
                 pressSquare = null;
                 dragging = false;
                 dragSquare = null;
-                InvalidateSurface();
+                Repaint();
                 break;
         }
     }

@@ -18,6 +18,8 @@ public sealed class TournamentGameState
         "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
     readonly List<TournamentMove> moves = new();
+    readonly List<HistoryEntry> history = new();
+    readonly IReadOnlyList<HistoryEntry> historyView;
     readonly List<string> lastPv = new();
     readonly List<UciScore?> plyEvals = new();
     readonly Dictionary<int, UciScore> thinkingByPly = new();
@@ -30,6 +32,8 @@ public sealed class TournamentGameState
     public IReadOnlyList<string> Opening { get; }
     public GameState Board { get; } = new();
     public IReadOnlyList<TournamentMove> Moves => moves;
+    // Live notation history (no per-call snapshot copy on the event hot path).
+    public IReadOnlyList<HistoryEntry> History => historyView;
     public long? Wtime { get; private set; }
     public long? Btime { get; private set; }
     public UciScore? LastScore { get; private set; } // White POV
@@ -56,12 +60,14 @@ public sealed class TournamentGameState
         Wtime = e.Wtime;
         Btime = e.Btime;
         Board.LoadFen(StartFen);
+        historyView = history.AsReadOnly();
         foreach (var mv in e.Opening)
         {
             try
             {
                 Board.ApplyUciMove(mv);
                 moves.Add(new TournamentMove(mv, mv, string.Empty));
+                history.Add(new HistoryEntry(mv, mv, string.Empty));
                 plyEvals.Add(null);
             }
             catch
@@ -99,6 +105,7 @@ public sealed class TournamentGameState
         if (eval is null && thinkingByPly.TryGetValue(plyNumber, out var thinkingEval))
             eval = thinkingEval;
         moves.Add(new TournamentMove(m.Move, san, m.Fen));
+        history.Add(new HistoryEntry(m.Move, san, m.Fen));
         while (plyEvals.Count < moves.Count - 1)
             plyEvals.Add(null);
         plyEvals.Add(eval);
@@ -169,10 +176,17 @@ public sealed class TournamentGameState
             result = "ongoing";
             termination = "none";
         }
-        var history = new HistoryEntry[count];
-        for (var i = 0; i < count; i++)
-            history[i] = new HistoryEntry(moves[i].Uci, moves[i].San, moves[i].Fen);
+        IReadOnlyList<HistoryEntry> historySlice;
+        if (count == moves.Count)
+            historySlice = historyView;
+        else
+        {
+            var prefix = new HistoryEntry[count];
+            for (var i = 0; i < count; i++)
+                prefix[i] = history[i];
+            historySlice = prefix;
+        }
         return new ChessBoardState(fen, StartFen, side == Side.White ? "white" : "black", false, finished,
-            result, termination, Array.Empty<string>(), Array.Empty<string>(), history);
+            result, termination, Array.Empty<string>(), Array.Empty<string>(), historySlice);
     }
 }

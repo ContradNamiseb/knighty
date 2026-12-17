@@ -8,7 +8,7 @@ namespace FastChessGui.Controls;
 
 // Compact SPRT LLR bar: range [LowerBound, UpperBound], zero tick, fill from
 // zero toward the current LLR, and a crisp LLR / bounds / result label.
-public class SprtBarView : SKCanvasView
+public class SprtBarView : RepaintableCanvasView
 {
     static readonly SKTypeface ConsolasFace = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
 
