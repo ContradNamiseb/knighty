@@ -109,7 +109,7 @@
                     <RoundRectangle CornerRadius="10" />
                 </Border.StrokeShape>
                 <ScrollView>
-                    <VerticalStackLayout Spacing="6">
+                    <VerticalStackLayout Spacing="6" Padding="0,0,12,0">
                         <Label Text="Engines (select 2 or more)" FontSize="12" FontAttributes="Bold" />
                         <CollectionView x:Name="EngineList" HeightRequest="96" SelectionMode="Multiple">
                             <CollectionView.ItemTemplate>
@@ -140,7 +140,7 @@
                             <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                                 <Entry x:Name="BookEntry" Placeholder="EPD/PGN path (optional)" FontSize="11" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
                                 <Button Grid.Column="1" x:Name="BookButton" Text="Browse…" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" Padding="6,0" Clicked="OnBrowseBook" />
-                                <Picker Grid.Column="2" x:Name="BookFormatPicker" WidthRequest="58" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" />
+                                <Picker Grid.Column="2" x:Name="BookFormatPicker" WidthRequest="68" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" />
                             </Grid>
 
                             <Label Grid.Row="3" Text="PGN output" FontSize="11" VerticalOptions="Center" />
@@ -163,24 +163,24 @@
 
                             <Label Grid.Row="6" Text="Adjudication" FontSize="11" VerticalOptions="Center" />
                             <VerticalStackLayout Grid.Row="6" Grid.Column="1" Spacing="3">
-                                <HorizontalStackLayout Spacing="4">
-                                    <CheckBox x:Name="DrawCheck" WidthRequest="28" MinimumWidthRequest="28" />
+                                <HorizontalStackLayout Spacing="3">
+                                    <CheckBox x:Name="DrawCheck" WidthRequest="34" MinimumWidthRequest="34" VerticalOptions="Center" />
                                     <Label Text="Draw:" FontSize="11" VerticalOptions="Center" />
-                                    <Entry x:Name="DrawMoveEntry" Text="40" WidthRequest="36" Keyboard="Numeric" FontSize="11" />
-                                    <Label Text="count" FontSize="11" VerticalOptions="Center" />
-                                    <Entry x:Name="DrawCountEntry" Text="8" WidthRequest="36" Keyboard="Numeric" FontSize="11" />
+                                    <Entry x:Name="DrawMoveEntry" Text="40" WidthRequest="34" Keyboard="Numeric" FontSize="11" />
+                                    <Label Text="cnt" FontSize="11" VerticalOptions="Center" />
+                                    <Entry x:Name="DrawCountEntry" Text="8" WidthRequest="32" Keyboard="Numeric" FontSize="11" />
                                     <Label Text="cp" FontSize="11" VerticalOptions="Center" />
-                                    <Entry x:Name="DrawScoreEntry" Text="10" WidthRequest="36" Keyboard="Numeric" FontSize="11" />
+                                    <Entry x:Name="DrawScoreEntry" Text="10" WidthRequest="34" Keyboard="Numeric" FontSize="11" />
                                 </HorizontalStackLayout>
-                                <HorizontalStackLayout Spacing="4">
-                                    <CheckBox x:Name="ResignCheck" WidthRequest="28" MinimumWidthRequest="28" />
-                                    <Label Text="Resign: movecount" FontSize="11" VerticalOptions="Center" />
-                                    <Entry x:Name="ResignCountEntry" Text="3" WidthRequest="38" Keyboard="Numeric" FontSize="11" />
+                                <HorizontalStackLayout Spacing="3">
+                                    <CheckBox x:Name="ResignCheck" WidthRequest="34" MinimumWidthRequest="34" VerticalOptions="Center" />
+                                    <Label Text="Resign: cnt" FontSize="11" VerticalOptions="Center" />
+                                    <Entry x:Name="ResignCountEntry" Text="3" WidthRequest="36" Keyboard="Numeric" FontSize="11" />
                                     <Label Text="cp" FontSize="11" VerticalOptions="Center" />
-                                    <Entry x:Name="ResignScoreEntry" Text="600" WidthRequest="46" Keyboard="Numeric" FontSize="11" />
+                                    <Entry x:Name="ResignScoreEntry" Text="600" WidthRequest="44" Keyboard="Numeric" FontSize="11" />
                                 </HorizontalStackLayout>
-                                <HorizontalStackLayout Spacing="4">
-                                    <CheckBox x:Name="SprtCheck" WidthRequest="28" MinimumWidthRequest="28" />
+                                <HorizontalStackLayout Spacing="3">
+                                    <CheckBox x:Name="SprtCheck" WidthRequest="34" MinimumWidthRequest="34" VerticalOptions="Center" />
                                     <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                                         <HorizontalStackLayout Spacing="4">
                                             <Label Text="SPRT: elo0" FontSize="11" VerticalOptions="Center" />

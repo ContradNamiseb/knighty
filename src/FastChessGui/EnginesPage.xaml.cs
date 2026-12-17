@@ -203,6 +203,8 @@ public partial class EnginesPage : ContentPage
         var text = Color.FromArgb(t.Text);
         var muted = Color.FromArgb(t.Muted);
         var card = Color.FromArgb(t.Card);
+        var panel = Color.FromArgb(t.Panel);
+        var border = Color.FromArgb(t.Border);
         var accent = Color.FromArgb(t.Accent);
         var filter = OptionFilterEntry.Text?.Trim() ?? string.Empty;
 
@@ -237,7 +239,7 @@ public partial class EnginesPage : ContentPage
                 "check" => BuildCheck(opt, value, accent),
                 "spin" => BuildSpin(opt, value, card, text, muted),
                 "combo" => BuildCombo(opt, value, card, text),
-                _ => BuildString(opt, value, card, text, muted),
+                _ => BuildString(opt, value, card, panel, border, text, muted),
             };
             grid.Add(control, 1);
             OptionsPanel.Children.Add(grid);
@@ -319,7 +321,7 @@ public partial class EnginesPage : ContentPage
         return picker;
     }
 
-    View BuildString(EngineOptionInfo opt, string value, Color card, Color text, Color muted)
+    View BuildString(EngineOptionInfo opt, string value, Color card, Color panel, Color border, Color text, Color muted)
     {
         var entry = new Entry
         {
@@ -342,7 +344,10 @@ public partial class EnginesPage : ContentPage
             HeightRequest = 30,
             MinimumHeightRequest = 30,
             Padding = new Thickness(8, 0),
-            BackgroundColor = card,
+            CornerRadius = 6,
+            BackgroundColor = panel,
+            BorderColor = border,
+            BorderWidth = 1,
             TextColor = text,
         };
         var dirLike = lower.Contains("dir") || (lower.Contains("path") && !lower.Contains("file") && !lower.Contains("weights"));

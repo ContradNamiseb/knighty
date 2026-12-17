@@ -1094,7 +1094,9 @@ public partial class MainPage : ContentPage
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
             if (analysisOn) await RestartAnalysisAsync();
-            vm.SetStatus("New game.");
+            vm.SetStatus(playAsChoice == "Random"
+                ? $"New game — Play as Random → {(playerSide == Side.White ? "White" : "Black")}."
+                : "New game.");
             if (autoReply && !watchOn && playerSide == Side.Black && EnginePicker.SelectedItem is not null && !localGameOver)
                 await EngineMoveAsync();
         }

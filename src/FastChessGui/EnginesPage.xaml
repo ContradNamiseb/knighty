@@ -58,7 +58,7 @@
                             <RoundRectangle CornerRadius="6" />
                         </Border.StrokeShape>
                         <ScrollView HeightRequest="190">
-                            <VerticalStackLayout x:Name="OptionsPanel" Spacing="3" />
+                            <VerticalStackLayout x:Name="OptionsPanel" Spacing="3" Padding="0,0,14,0" />
                         </ScrollView>
                     </Border>
 
@@ -82,7 +82,7 @@
                 <CollectionView x:Name="EngineList" SelectionMode="Single" SelectionChanged="OnEngineSelected">
                     <CollectionView.ItemTemplate>
                         <DataTemplate>
-                            <VerticalStackLayout Padding="6,4">
+                            <VerticalStackLayout Padding="14,4,6,4">
                                 <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="13" />
                                 <Label Text="{Binding Path}" FontSize="11" />
                             </VerticalStackLayout>
