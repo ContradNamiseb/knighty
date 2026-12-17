@@ -5,6 +5,11 @@ public sealed record EcoOpening(string Eco, string Name, int MatchedPlies)
     public string Label => $"{Eco} · {Name}";
 }
 
+public sealed record EcoEntry(string Eco, string Name, IReadOnlyList<string> Moves)
+{
+    public string Label => $"{Eco} · {Name}";
+}
+
 // Lightweight embedded ECO opening classifier (longest UCI-prefix match from
 // the standard starting position). Zero move generation, zero per-move allocs.
 public static class EcoBook
@@ -19,6 +24,42 @@ public static class EcoBook
     }
 
     static readonly Lazy<TrieNode> Root = new(BuildTrie);
+    static readonly Lazy<IReadOnlyList<EcoEntry>> CatalogLazy = new(BuildCatalog);
+
+    public static IReadOnlyList<EcoEntry> Catalog => CatalogLazy.Value;
+
+    public static IReadOnlyList<EcoEntry> Search(string? query)
+    {
+        var all = Catalog;
+        if (string.IsNullOrWhiteSpace(query))
+            return all;
+        var terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var results = new List<EcoEntry>();
+        foreach (var e in all)
+        {
+            var matched = true;
+            foreach (var term in terms)
+            {
+                if (!e.Eco.Contains(term, StringComparison.OrdinalIgnoreCase) &&
+                    !e.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = false;
+                    break;
+                }
+            }
+            if (matched)
+                results.Add(e);
+        }
+        return results;
+    }
+
+    static IReadOnlyList<EcoEntry> BuildCatalog()
+    {
+        var list = new List<EcoEntry>(Entries.Length);
+        foreach (var (eco, name, line) in Entries)
+            list.Add(new EcoEntry(eco, name, line.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+        return list;
+    }
 
     public static EcoOpening? Match(string? startFen, IReadOnlyList<string> uciMoves, int? upToPly = null)
     {

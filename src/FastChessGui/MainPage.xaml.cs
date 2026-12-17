@@ -38,10 +38,18 @@ public partial class MainPage : ContentPage
     bool analysisLoaded;
     bool playLoaded;
     bool watchOn;
+    bool watchPaused;
     bool watchShown;
     bool watchALoaded;
     bool watchBLoaded;
     bool watchThinking;
+    string? watchLoadedWhiteName;
+    string? watchLoadedBlackName;
+    string? customBookOpeningLabel;
+    readonly OpeningBook ecoOpeningBook = OpeningBook.FromEco();
+    OpeningBook? loadedFileBook;
+    OpeningBookEntry? selectedEvEOpening;
+    bool eveSyncing;
     bool autoReply;
     bool ponderOn;
     bool enginePondering;
@@ -84,6 +92,7 @@ public partial class MainPage : ContentPage
         SetupSidePicker.ItemsSource = new[] { "White", "Black" };
         SetupSidePicker.SelectedIndex = 0;
         BuildSetupPalette();
+        InitEvEControls();
 
         ThemePicker.ItemsSource = vm.Themes.Available.Select(t => t.Name).ToList();
         ThemePicker.SelectedItem = vm.Theme.Name;
@@ -155,7 +164,7 @@ public partial class MainPage : ContentPage
         {
             if (analysisLoaded) { await session.EngineUnloadAsync("analysis"); analysisLoaded = false; }
             if (playLoaded) { await session.EngineUnloadAsync("play"); playLoaded = false; }
-            if (watchALoaded) { await session.EngineUnloadAsync("engineA"); watchALoaded = false; }
+            if (watchALoaded) { await session.EngineUnloadAsync("engineA"); watchALoaded = false; watchLoadedWhiteName = null; }
             if (watchBLoaded) { await session.EngineUnloadAsync("engineB"); watchBLoaded = false; }
         }
         catch { }
@@ -244,7 +253,8 @@ public partial class MainPage : ContentPage
         Add(Windows.System.VirtualKey.End, () => ScrubTo(vm.History.Count));
         Add(Windows.System.VirtualKey.Escape, () =>
         {
-            if (BoardSetupOverlay.IsVisible) OnSetupCancelClicked(null, EventArgs.Empty);
+            if (EngineMatchOverlay.IsVisible) OnEvECancelClicked(null, EventArgs.Empty);
+            else if (BoardSetupOverlay.IsVisible) OnSetupCancelClicked(null, EventArgs.Empty);
             else if (PgnPickerOverlay.IsVisible) OnPgnPickerCancel(null, EventArgs.Empty);
             else CancelPremove();
         });
@@ -421,7 +431,7 @@ public partial class MainPage : ContentPage
         foreach (var clockCard in new[] { TopClockCard, BottomClockCard })
             clockCard.BackgroundColor = card;
 
-        foreach (var b in new[] { NewButton, AnalyzeButton, TournamentButton, EnginesButton, FlipButton,
+        foreach (var b in new[] { NewButton, AnalyzeButton, EngineMatchButton, TournamentButton, EnginesButton, FlipButton,
                      ConsoleButton, SoundButton, EngineMoveButton, MoveNowButton, WatchButton, LiveButton,
                      TakebackButton, ResignButton, OpenPgnButton, SavePgnButton, CopyFenButton, SetFenButton, SetupBoardButton })
         {
@@ -432,8 +442,10 @@ public partial class MainPage : ContentPage
         NewButton.TextColor = accentText;
         AnalyzeButton.BackgroundColor = analysisOn ? accent : card;
         AnalyzeButton.TextColor = analysisOn ? accentText : text;
-        WatchButton.BackgroundColor = watchOn ? accent : card;
-        WatchButton.TextColor = watchOn ? accentText : text;
+        EngineMatchButton.BackgroundColor = watchOn ? accent : card;
+        EngineMatchButton.TextColor = watchOn ? accentText : text;
+        WatchButton.BackgroundColor = (watchOn || watchPaused) ? accent : card;
+        WatchButton.TextColor = (watchOn || watchPaused) ? accentText : text;
 
         foreach (var p in new[] { EnginePicker, OpponentPicker, MultiPvPicker, ThemePicker, TcPicker, PlayAsPicker })
         {
@@ -456,6 +468,7 @@ public partial class MainPage : ContentPage
         if (PgnPickerOverlay.IsVisible)
             RefreshPgnPickerRows();
         ApplyBoardSetupTheme(t, panel, card, border, text, muted, accent, accentText);
+        ApplyEvETheme(t, panel, card, border, text, muted, accent, accentText);
         StatusBar.BackgroundColor = panel;
         StatusBar.Stroke = new SolidColorBrush(border);
         FooterLabel.TextColor = muted;
@@ -486,8 +499,9 @@ public partial class MainPage : ContentPage
     void SyncOpeningAndReport()
     {
         var op = vm.Opening;
-        OpeningLabel.Text = op?.Label ?? string.Empty;
-        OpeningLabel.IsVisible = op is not null;
+        var label = op?.Label ?? customBookOpeningLabel;
+        OpeningLabel.Text = label ?? string.Empty;
+        OpeningLabel.IsVisible = !string.IsNullOrWhiteSpace(label);
         var rep = vm.GameReport;
         ReportLabel.Text = rep.HasData ? rep.CompactText : string.Empty;
         ReportLabel.IsVisible = rep.HasData;
@@ -783,6 +797,7 @@ public partial class MainPage : ContentPage
             enginePondering = false;
             activePonderMove = null;
             watchOn = false;
+            watchPaused = false;
             watchThinking = false;
             return;
         }
@@ -793,11 +808,12 @@ public partial class MainPage : ContentPage
             activePonderMove = null;
             try { await session.EngineStopAsync("play"); } catch { }
         }
-        if (watchOn || watchThinking)
+        if (watchOn || watchPaused || watchThinking)
         {
             watchOn = false;
+            watchPaused = false;
             watchThinking = false;
-            WatchButton.Text = "Watch";
+            SyncWatchButtons();
             ApplyTheme();
             try { if (watchALoaded) await session.EngineStopAsync("engineA"); } catch { }
             try { if (watchBLoaded) await session.EngineStopAsync("engineB"); } catch { }
@@ -1005,7 +1021,7 @@ public partial class MainPage : ContentPage
         {
             if (analysisLoaded) { await session.EngineUnloadAsync("analysis"); analysisLoaded = false; }
             if (playLoaded) { await session.EngineUnloadAsync("play"); playLoaded = false; }
-            if (watchALoaded) { await session.EngineUnloadAsync("engineA"); watchALoaded = false; }
+            if (watchALoaded) { await session.EngineUnloadAsync("engineA"); watchALoaded = false; watchLoadedWhiteName = null; }
         }
         catch { }
         ApplyTheme();
@@ -1016,11 +1032,11 @@ public partial class MainPage : ContentPage
     async void OnOpponentPicked(object? sender, EventArgs e)
     {
         if (refreshingEngines || !sessionReady || session is null) return;
-        if (watchOn)
+        if (watchOn || watchPaused)
             await StopWatchAsync("Opponent changed.");
         try
         {
-            if (watchBLoaded) { await session.EngineUnloadAsync("engineB"); watchBLoaded = false; }
+            if (watchBLoaded) { await session.EngineUnloadAsync("engineB"); watchBLoaded = false; watchLoadedBlackName = null; }
         }
         catch { }
         UpdatePlayerBars();
@@ -1121,7 +1137,15 @@ public partial class MainPage : ContentPage
 
     async void OnMoveNowClicked(object? sender, EventArgs e)
     {
-        if (session is null || !engineThinking) { vm.SetStatus("Engine is not thinking."); return; }
+        if (session is null) return;
+        if (watchOn && watchThinking)
+        {
+            var id = vm.State.SideToMove == Side.White ? "engineA" : "engineB";
+            try { await session.EngineStopAsync(id); }
+            catch (Exception ex) { vm.SetStatus(ex.Message); }
+            return;
+        }
+        if (!engineThinking) { vm.SetStatus("Engine is not thinking."); return; }
         try { await session.EngineStopAsync("play"); }
         catch (Exception ex) { vm.SetStatus(ex.Message); }
     }
@@ -1200,17 +1224,32 @@ public partial class MainPage : ContentPage
         }
     }
 
-    // --- watch mode ----------------------------------------------------------
+    // --- watch / engine vs engine mode ---------------------------------------
+
+    void SyncWatchButtons()
+    {
+        EngineMatchButton.Text = watchOn ? "Stop Match" : "Engine Match";
+        WatchButton.Text = watchOn ? "Pause" : watchPaused ? "Resume" : "Watch";
+    }
 
     async Task<bool> EnsureWatchEngineAsync(string engineId, bool first)
     {
         if (session is null) return false;
-        if (first ? watchALoaded : watchBLoaded) return true;
         var picker = first ? EnginePicker : OpponentPicker;
         if (picker.SelectedItem is not string name || registry.Find(name) is not { } rec)
         {
-            vm.SetStatus("Select both engines for the watch match.");
+            vm.SetStatus("Select both engines for the Engine vs Engine match.");
             return false;
+        }
+        var loaded = first ? watchALoaded : watchBLoaded;
+        var loadedName = first ? watchLoadedWhiteName : watchLoadedBlackName;
+        if (loaded && string.Equals(loadedName, rec.Name, StringComparison.Ordinal))
+            return true;
+        if (loaded)
+        {
+            try { await session.EngineUnloadAsync(engineId); } catch { }
+            if (first) { watchALoaded = false; watchLoadedWhiteName = null; }
+            else { watchBLoaded = false; watchLoadedBlackName = null; }
         }
         if (!File.Exists(rec.Path))
         {
@@ -1222,12 +1261,13 @@ public partial class MainPage : ContentPage
             var opts = rec.Options?.ToDictionary(kv => kv.Key, kv => kv.Value);
             await session.EngineLoadAsync(engineId, rec.Path, rec.Args, rec.Name, rec.Dir, opts);
             await session.EngineNewGameAsync(engineId);
-            if (first) watchALoaded = true; else watchBLoaded = true;
+            if (first) { watchALoaded = true; watchLoadedWhiteName = rec.Name; }
+            else { watchBLoaded = true; watchLoadedBlackName = rec.Name; }
             return true;
         }
         catch (Exception ex)
         {
-            vm.SetStatus($"Watch engine load failed: {ex.Message}");
+            vm.SetStatus($"Engine load failed: {ex.Message}");
             return false;
         }
     }
@@ -1237,38 +1277,162 @@ public partial class MainPage : ContentPage
         if (!sessionReady || session is null) { vm.SetStatus("No fastchess session."); return; }
         if (watchOn)
         {
-            await StopWatchAsync("Stopped watching.");
+            await PauseWatchAsync();
             return;
         }
+        if (watchPaused)
+        {
+            await ResumeWatchAsync();
+            return;
+        }
+        if (EnginePicker.SelectedItem is not string || OpponentPicker.SelectedItem is not string)
+        {
+            OpenEngineMatchDialog();
+            return;
+        }
+        await StartEngineMatchAsync(useCurrentPosition: false, openingEntry: null);
+    }
+
+    async Task PauseWatchAsync()
+    {
+        if (!watchOn) return;
+        watchOn = false;
+        watchPaused = true;
+        watchThinking = false;
+        clockRunning = false;
+        SyncWatchButtons();
+        ApplyTheme();
+        if (session is not null && sessionReady)
+        {
+            try { if (watchALoaded) await session.EngineStopAsync("engineA"); } catch { }
+            try { if (watchBLoaded) await session.EngineStopAsync("engineB"); } catch { }
+        }
+        UpdatePlayerBars();
+        UpdateClocks();
+        vm.SetStatus("Engine match paused — scrub, analyze, or click Resume.");
+    }
+
+    async Task ResumeWatchAsync()
+    {
+        if (session is null || !sessionReady || vm.GameOver || localGameOver)
+        {
+            watchPaused = false;
+            SyncWatchButtons();
+            ApplyTheme();
+            return;
+        }
+        if (analysisOn)
+        {
+            analysisOn = false;
+            AnalyzeButton.Text = "Analyze";
+            try { await session.EngineStopAsync("analysis"); } catch { }
+            ResetAnalysisUi();
+        }
+        if (!await EnsureWatchEngineAsync("engineA", first: true)) return;
+        if (!await EnsureWatchEngineAsync("engineB", first: false)) return;
+        if (vm.ViewingPly != vm.History.Count)
+            ScrubTo(vm.History.Count);
+        watchPaused = false;
+        watchOn = true;
+        watchShown = true;
+        SyncWatchButtons();
+        ApplyTheme();
+        if (tcSpec.IsClock) StartClock();
+        UpdatePlayerBars();
+        UpdateClocks();
+        vm.SetStatus($"Resumed {WhiteName()} (White) vs {BlackName()} (Black)…");
+        await WatchNextAsync();
+    }
+
+    async Task StartEngineMatchAsync(bool useCurrentPosition, OpeningBookEntry? openingEntry)
+    {
+        if (!sessionReady || session is null) { vm.SetStatus("No fastchess session."); return; }
         if (EnginePicker.SelectedItem is not string white || OpponentPicker.SelectedItem is not string black)
         {
-            vm.SetStatus("Select engines for both sides first.");
+            vm.SetStatus("Select engines for both White and Black first.");
             return;
         }
         await StopActivePlayAndWatchAsync();
+        if (analysisOn)
+        {
+            analysisOn = false;
+            AnalyzeButton.Text = "Analyze";
+            try { await session.EngineStopAsync("analysis"); } catch { }
+            ResetAnalysisUi();
+        }
         if (!await EnsureWatchEngineAsync("engineA", first: true)) return;
         if (!await EnsureWatchEngineAsync("engineB", first: false)) return;
         try
         {
             await session.EngineNewGameAsync("engineA");
             await session.EngineNewGameAsync("engineB");
-            var st = await session.SetPositionAsync();
+
+            ChessBoardState? st = null;
+            if (openingEntry is not null)
+            {
+                st = await ApplyOpeningEntryToSessionAsync(openingEntry);
+            }
+            else if (!useCurrentPosition)
+            {
+                customBookOpeningLabel = null;
+                st = await session.SetPositionAsync();
+            }
+            else if (vm.ViewingPly != vm.History.Count)
+            {
+                var moves = vm.History.Take(vm.ViewingPly).Select(h => h.Uci).ToList();
+                var start = vm.StartFen == StartPos ? null : vm.StartFen;
+                st = await session.SetPositionAsync(start, moves);
+            }
+
             ClearLocalGameOver();
             ResetClocksForTc();
             importedWhiteName = importedBlackName = null;
+            watchPaused = false;
             watchOn = true;
             watchShown = true;
-            WatchButton.Text = "Stop watch";
+            SyncWatchButtons();
             ApplyTheme();
-            ApplyDaemonState(st, isMove: false);
+            if (st is not null)
+                ApplyDaemonState(st, isMove: false);
+            else
+            {
+                UpdatePlayerBars();
+                UpdateClocks();
+                SyncAllLabels();
+            }
+
+            if (vm.GameOver)
+            {
+                await StopWatchAsync($"Position is already game over: {vm.Result}.");
+                return;
+            }
             if (tcSpec.IsClock) StartClock();
-            vm.SetStatus($"Watching {white} (White) vs {black} (Black)…");
+            var opNote = openingEntry is not null ? $" · {openingEntry.Label}" : useCurrentPosition ? " (from current position)" : string.Empty;
+            vm.SetStatus($"Engine Match: {white} (White) vs {black} (Black) · {tcSpec.ClockLabel}{opNote}");
             await WatchNextAsync();
         }
         catch (Exception ex)
         {
-            await StopWatchAsync($"Watch failed: {ex.Message}");
+            await StopWatchAsync($"Engine match failed: {ex.Message}");
         }
+    }
+
+    async Task<ChessBoardState> ApplyOpeningEntryToSessionAsync(OpeningBookEntry entry)
+    {
+        if (session is null)
+            throw new InvalidOperationException("No fastchess session.");
+        if (!string.IsNullOrWhiteSpace(entry.RawPgn))
+        {
+            customBookOpeningLabel = entry.Label;
+            return await session.ImportPgnAsync(entry.RawPgn);
+        }
+        if (!string.IsNullOrWhiteSpace(entry.Fen))
+        {
+            customBookOpeningLabel = entry.Label;
+            return await session.SetPositionAsync(entry.Fen);
+        }
+        customBookOpeningLabel = null;
+        return await session.SetPositionAsync(null, entry.UciMoves);
     }
 
     async Task WatchNextAsync()
@@ -1291,8 +1455,9 @@ public partial class MainPage : ContentPage
     async Task StopWatchAsync(string message)
     {
         watchOn = false;
+        watchPaused = false;
         watchThinking = false;
-        WatchButton.Text = "Watch";
+        SyncWatchButtons();
         ApplyTheme();
         UpdatePlayerBars();
         if (session is not null && sessionReady)
@@ -1316,6 +1481,7 @@ public partial class MainPage : ContentPage
         {
             await StopActivePlayAndWatchAsync();
             watchShown = false;
+            customBookOpeningLabel = null;
             importedWhiteName = importedBlackName = null;
             var st = await session.SetPositionAsync();
             ClearLocalGameOver();
@@ -1438,6 +1604,7 @@ public partial class MainPage : ContentPage
         {
             await StopActivePlayAndWatchAsync();
             watchShown = false;
+            customBookOpeningLabel = null;
             importedWhiteName = importedBlackName = null;
             var st = await session.ImportPgnAsync(pgn);
             ClearLocalGameOver();
@@ -1529,6 +1696,7 @@ public partial class MainPage : ContentPage
         {
             await StopActivePlayAndWatchAsync();
             watchShown = false;
+            customBookOpeningLabel = null;
             importedWhiteName = importedBlackName = null;
             var st = await session.SetPositionAsync(fen);
             ClearLocalGameOver();
@@ -2121,6 +2289,7 @@ public partial class MainPage : ContentPage
         {
             await StopActivePlayAndWatchAsync();
             watchShown = false;
+            customBookOpeningLabel = null;
             importedWhiteName = importedBlackName = null;
             var st = await session.SetPositionAsync(fen);
             ClearLocalGameOver();
@@ -2138,6 +2307,391 @@ public partial class MainPage : ContentPage
             SetupErrorLabel.Text = $"Position rejected: {ex.Message}";
             SetupErrorLabel.IsVisible = true;
         }
+    }
+
+    // --- quick Engine vs Engine match + opening / book picker ----------------
+
+    static readonly string[] EvELimitModes = { "TC", "Nodes", "Movetime (ms)" };
+    static readonly string[] EvEOpeningModes =
+    {
+        "Start position",
+        "Current board",
+        "Named opening (ECO)",
+        "Opening book (.epd / .pgn)",
+    };
+
+    void InitEvEControls()
+    {
+        eveSyncing = true;
+        EvELimitModePicker.ItemsSource = EvELimitModes;
+        EvELimitModePicker.SelectedIndex = 0;
+        EvEOpeningModePicker.ItemsSource = EvEOpeningModes;
+        EvEOpeningModePicker.SelectedIndex = 0;
+        eveSyncing = false;
+    }
+
+    void ApplyEvETheme(Theme t, Color panel, Color card, Color border, Color text, Color muted, Color accent, Color accentText)
+    {
+        var borderBrush = new SolidColorBrush(border);
+        EngineMatchCard.BackgroundColor = panel;
+        EngineMatchCard.Stroke = borderBrush;
+        EvEOpeningListCard.BackgroundColor = Color.FromArgb(t.Background);
+        EvEOpeningListCard.Stroke = borderBrush;
+        EvETitleLabel.TextColor = text;
+        EvEHintLabel.TextColor = muted;
+        EvEOpeningSelectedLabel.TextColor = muted;
+        foreach (var cap in new[] { EvEWhiteCaption, EvEBlackCaption, EvELimitCaption, EvEOpeningCaption })
+            cap.TextColor = muted;
+        foreach (var p in new[] { EvEWhitePicker, EvEBlackPicker, EvELimitModePicker, EvEOpeningModePicker })
+        {
+            p.BackgroundColor = card;
+            p.TextColor = text;
+        }
+        foreach (var e in new[] { EvELimitValueEntry, EvEBookPathEntry, EvEOpeningFilterEntry })
+        {
+            e.BackgroundColor = card;
+            e.TextColor = text;
+            e.PlaceholderColor = muted;
+        }
+        foreach (var b in new[] { EvESwapButton, EvEBookBrowseButton, EvERandomOpeningButton, EvELoadOpeningOnlyButton, EvECancelButton })
+        {
+            b.BackgroundColor = card;
+            b.TextColor = text;
+        }
+        EvEStartButton.BackgroundColor = accent;
+        EvEStartButton.TextColor = accentText;
+        if (EngineMatchOverlay.IsVisible && EvEOpeningSection.IsVisible)
+            RefreshEvEOpeningList();
+    }
+
+    async void OnEngineMatchClicked(object? sender, EventArgs e)
+    {
+        if (watchOn)
+        {
+            await StopWatchAsync("Engine match stopped.");
+            return;
+        }
+        OpenEngineMatchDialog();
+    }
+
+    void OpenEngineMatchDialog()
+    {
+        var names = registry.Engines.Select(r => r.Name).ToList();
+        eveSyncing = true;
+        EvEWhitePicker.ItemsSource = names;
+        EvEBlackPicker.ItemsSource = names;
+        if (names.Count > 0)
+        {
+            var curW = EnginePicker.SelectedItem as string;
+            var curB = OpponentPicker.SelectedItem as string;
+            EvEWhitePicker.SelectedItem = curW is not null && names.Contains(curW) ? curW : names[0];
+            if (curB is not null && names.Contains(curB))
+                EvEBlackPicker.SelectedItem = curB;
+            else
+                EvEBlackPicker.SelectedItem = names.Count > 1 ? names[1] : names[0];
+        }
+
+        switch (tcSpec.Kind)
+        {
+            case TimeControlKind.Nodes:
+                EvELimitModePicker.SelectedIndex = 1;
+                EvELimitValueEntry.Text = tcSpec.FixedLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                EvELimitValueEntry.Placeholder = "nodes/move (e.g. 1000, 10k)";
+                break;
+            case TimeControlKind.Movetime:
+                EvELimitModePicker.SelectedIndex = 2;
+                EvELimitValueEntry.Text = tcSpec.FixedLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                EvELimitValueEntry.Placeholder = "ms/move (e.g. 500, 1000)";
+                break;
+            default:
+                EvELimitModePicker.SelectedIndex = 0;
+                EvELimitValueEntry.Text = tcSpec.Raw;
+                EvELimitValueEntry.Placeholder = "e.g. 5:00+0, 3:00+2, 10+0.1";
+                break;
+        }
+
+        if (loadedFileBook is not null)
+            EvEBookPathEntry.Text = loadedFileBook.SourcePath ?? loadedFileBook.Name;
+        EvEErrorLabel.IsVisible = false;
+        eveSyncing = false;
+
+        SyncEvEOpeningModeUi();
+        EngineMatchOverlay.IsVisible = true;
+        ApplyTheme();
+    }
+
+    void OnEvESwapClicked(object? sender, EventArgs e)
+    {
+        var w = EvEWhitePicker.SelectedItem;
+        var b = EvEBlackPicker.SelectedItem;
+        EvEWhitePicker.SelectedItem = b;
+        EvEBlackPicker.SelectedItem = w;
+    }
+
+    void OnEvELimitModeChanged(object? sender, EventArgs e)
+    {
+        if (eveSyncing) return;
+        switch (EvELimitModePicker.SelectedIndex)
+        {
+            case 1:
+                EvELimitValueEntry.Placeholder = "nodes/move (e.g. 1000, 10k)";
+                if (!FastChessGui.Tournaments.TournamentArgs.TryParseNodeCount(EvELimitValueEntry.Text, out _))
+                    EvELimitValueEntry.Text = "1000";
+                break;
+            case 2:
+                EvELimitValueEntry.Placeholder = "ms/move (e.g. 500, 1000)";
+                if (!int.TryParse(EvELimitValueEntry.Text, out var ms) || ms <= 0)
+                    EvELimitValueEntry.Text = "1000";
+                break;
+            default:
+                EvELimitValueEntry.Placeholder = "e.g. 5:00+0, 3:00+2, 10+0.1";
+                if (!TimeControlSpec.TryParse(EvELimitValueEntry.Text, out var sp) || !sp.IsClock)
+                    EvELimitValueEntry.Text = "5:00+0";
+                break;
+        }
+    }
+
+    void OnEvEOpeningModeChanged(object? sender, EventArgs e)
+    {
+        if (eveSyncing) return;
+        selectedEvEOpening = null;
+        EvEOpeningFilterEntry.Text = string.Empty;
+        SyncEvEOpeningModeUi();
+    }
+
+    OpeningBook? ActiveEvEBook() => EvEOpeningModePicker.SelectedIndex switch
+    {
+        2 => ecoOpeningBook,
+        3 => loadedFileBook,
+        _ => null,
+    };
+
+    void SyncEvEOpeningModeUi()
+    {
+        var idx = EvEOpeningModePicker.SelectedIndex;
+        var showBrowser = idx is 2 or 3;
+        EvEOpeningSection.IsVisible = showBrowser;
+        EvEBookFileBar.IsVisible = idx == 3;
+        EvELoadOpeningOnlyButton.IsVisible = showBrowser;
+        if (showBrowser)
+            RefreshEvEOpeningList();
+    }
+
+    async void OnEvEBrowseBookClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var r = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Select opening book (.epd or .pgn)" });
+            if (r is null) return;
+            var book = OpeningBook.LoadFile(r.FullPath);
+            if (book.Entries.Count == 0)
+            {
+                EvEErrorLabel.Text = $"No valid openings found in '{r.FileName}'.";
+                EvEErrorLabel.IsVisible = true;
+                return;
+            }
+            loadedFileBook = book;
+            selectedEvEOpening = book.Entries[0];
+            EvEBookPathEntry.Text = r.FullPath;
+            EvEErrorLabel.IsVisible = false;
+            RefreshEvEOpeningList();
+        }
+        catch (Exception ex)
+        {
+            EvEErrorLabel.Text = $"Book load failed: {ex.Message}";
+            EvEErrorLabel.IsVisible = true;
+        }
+    }
+
+    void OnEvEOpeningFilterChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (eveSyncing || !EvEOpeningSection.IsVisible) return;
+        RefreshEvEOpeningList();
+    }
+
+    void OnEvERandomOpeningClicked(object? sender, EventArgs e)
+    {
+        var book = ActiveEvEBook();
+        if (book is null || book.Entries.Count == 0)
+        {
+            EvEErrorLabel.Text = "Load an opening book file (.epd or .pgn) first.";
+            EvEErrorLabel.IsVisible = true;
+            return;
+        }
+        var pool = string.IsNullOrWhiteSpace(EvEOpeningFilterEntry.Text)
+            ? book.Entries
+            : book.Search(EvEOpeningFilterEntry.Text);
+        if (pool.Count == 0) pool = book.Entries;
+        selectedEvEOpening = pool[Random.Shared.Next(pool.Count)];
+        EvEErrorLabel.IsVisible = false;
+        RefreshEvEOpeningList();
+    }
+
+    void RefreshEvEOpeningList()
+    {
+        const int maxRendered = 60;
+        UiHelpers.DisconnectAndClear(EvEOpeningList);
+        var book = ActiveEvEBook();
+        if (book is null)
+        {
+            EvEOpeningSelectedLabel.Text = "Browse to load an .epd or .pgn opening book.";
+            return;
+        }
+        var matches = book.Search(EvEOpeningFilterEntry.Text, maxResults: maxRendered);
+        if (selectedEvEOpening is null && matches.Count > 0)
+            selectedEvEOpening = matches[0];
+
+        var selectedText = selectedEvEOpening is not null
+            ? $"Selected: {selectedEvEOpening.Label}"
+            : "No opening selected";
+        var countText = matches.Count >= maxRendered && book.Entries.Count > maxRendered
+            ? $" (showing first {maxRendered} of {book.Entries.Count} — type to filter or click Random)"
+            : $" ({matches.Count} of {book.Entries.Count})";
+        EvEOpeningSelectedLabel.Text = selectedText + countText;
+
+        var t = vm.Theme;
+        var card = Color.FromArgb(t.Card);
+        var text = Color.FromArgb(t.Text);
+        var accent = Color.FromArgb(t.Accent);
+        var accentText = Color.FromArgb(t.AccentText);
+
+        foreach (var entry in matches)
+        {
+            var isSelected = selectedEvEOpening is not null && selectedEvEOpening.Index == entry.Index &&
+                             selectedEvEOpening.Label == entry.Label;
+            var btn = new Button
+            {
+                Text = entry.Label,
+                FontSize = 11,
+                HeightRequest = 28,
+                MinimumHeightRequest = 28,
+                Padding = new Thickness(8, 0),
+                CornerRadius = 6,
+                HorizontalOptions = LayoutOptions.Fill,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                BackgroundColor = isSelected ? accent : card,
+                TextColor = isSelected ? accentText : text,
+                CommandParameter = entry,
+            };
+            btn.Clicked += OnEvEOpeningItemClicked;
+            EvEOpeningList.Children.Add(btn);
+        }
+    }
+
+    void OnEvEOpeningItemClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: OpeningBookEntry entry })
+        {
+            selectedEvEOpening = entry;
+            EvEErrorLabel.IsVisible = false;
+            RefreshEvEOpeningList();
+        }
+    }
+
+    bool TryApplyEvELimit(out string? error)
+    {
+        error = null;
+        var raw = (EvELimitValueEntry.Text ?? string.Empty).Trim();
+        var specText = EvELimitModePicker.SelectedIndex switch
+        {
+            1 => raw.StartsWith("nodes=", StringComparison.OrdinalIgnoreCase) ? raw : $"nodes={raw}",
+            2 => raw.StartsWith("movetime=", StringComparison.OrdinalIgnoreCase) ? raw : $"movetime={raw}",
+            _ => raw,
+        };
+        if (!TimeControlSpec.TryParse(specText, out var parsed))
+        {
+            error = $"Invalid search limit '{raw}'.";
+            return false;
+        }
+        tcSpec = parsed;
+        pickerInitializing = true;
+        if (TimeControlSpec.Presets.Contains(parsed.Raw))
+        {
+            TcPicker.SelectedItem = parsed.Raw;
+            CustomTcEntry.IsVisible = false;
+        }
+        else
+        {
+            TcPicker.SelectedItem = "Custom…";
+            CustomTcEntry.Text = parsed.Raw;
+            CustomTcEntry.IsVisible = true;
+        }
+        pickerInitializing = false;
+        return true;
+    }
+
+    async void OnEvELoadOpeningOnlyClicked(object? sender, EventArgs e)
+    {
+        if (session is null || !sessionReady) return;
+        if (selectedEvEOpening is null)
+        {
+            EvEErrorLabel.Text = "Select or randomize an opening first.";
+            EvEErrorLabel.IsVisible = true;
+            return;
+        }
+        try
+        {
+            await StopActivePlayAndWatchAsync();
+            watchShown = false;
+            importedWhiteName = importedBlackName = null;
+            var st = await ApplyOpeningEntryToSessionAsync(selectedEvEOpening);
+            ClearLocalGameOver();
+            ResetClocksForTc();
+            ApplyDaemonState(st, isMove: false);
+            if (playLoaded) await session.EngineNewGameAsync("play");
+            if (analysisOn) await RestartAnalysisAsync();
+            EngineMatchOverlay.IsVisible = false;
+            vm.SetStatus($"Loaded opening: {selectedEvEOpening.Label}");
+        }
+        catch (Exception ex)
+        {
+            EvEErrorLabel.Text = $"Could not load opening: {ex.Message}";
+            EvEErrorLabel.IsVisible = true;
+        }
+    }
+
+    void OnEvECancelClicked(object? sender, EventArgs e)
+    {
+        EngineMatchOverlay.IsVisible = false;
+    }
+
+    async void OnEvEStartClicked(object? sender, EventArgs e)
+    {
+        if (EvEWhitePicker.SelectedItem is not string white || EvEBlackPicker.SelectedItem is not string black)
+        {
+            EvEErrorLabel.Text = "Add at least one engine in Engines… first, then choose White and Black.";
+            EvEErrorLabel.IsVisible = true;
+            return;
+        }
+        if (!TryApplyEvELimit(out var limitErr))
+        {
+            EvEErrorLabel.Text = limitErr;
+            EvEErrorLabel.IsVisible = true;
+            return;
+        }
+
+        var modeIdx = EvEOpeningModePicker.SelectedIndex;
+        OpeningBookEntry? opening = null;
+        if (modeIdx is 2 or 3)
+        {
+            if (selectedEvEOpening is null)
+            {
+                EvEErrorLabel.Text = modeIdx == 3
+                    ? "Browse to load an .epd or .pgn opening book first."
+                    : "Select a named opening from the list or click Random.";
+                EvEErrorLabel.IsVisible = true;
+                return;
+            }
+            opening = selectedEvEOpening;
+        }
+
+        refreshingEngines = true;
+        EnginePicker.SelectedItem = white;
+        OpponentPicker.SelectedItem = black;
+        refreshingEngines = false;
+
+        EngineMatchOverlay.IsVisible = false;
+        await StartEngineMatchAsync(useCurrentPosition: modeIdx == 1, openingEntry: opening);
     }
 
     // m:ss above 20s, m:ss.t under 20s (e.g. 0:19.9).

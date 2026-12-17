@@ -13,6 +13,7 @@
                     <HorizontalStackLayout Spacing="3">
                         <Button x:Name="NewButton" Text="New Game" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="8,0" CornerRadius="16" Clicked="OnNewClicked" />
                         <Button x:Name="AnalyzeButton" Text="Analyze" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="8,0" CornerRadius="16" Clicked="OnAnalyzeClicked" />
+                        <Button x:Name="EngineMatchButton" Text="Engine Match" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="8,0" CornerRadius="16" Clicked="OnEngineMatchClicked" />
                         <Button x:Name="TournamentButton" Text="Tournament" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="8,0" CornerRadius="16" Clicked="OnTournamentClicked" />
                         <Button x:Name="EnginesButton" Text="Engines…" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="8,0" CornerRadius="16" Clicked="OnEnginesClicked" />
                         <Button x:Name="FlipButton" Text="Flip" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="8,0" CornerRadius="16" Clicked="OnFlipClicked" />
@@ -270,6 +271,78 @@
                         <Button x:Name="SetupCancelButton" Text="Cancel" FontSize="12" HeightRequest="32" MinimumHeightRequest="32" Padding="14,0" Clicked="OnSetupCancelClicked" />
                         <Button x:Name="SetupApplyButton" Text="Apply position" FontSize="12" HeightRequest="32" MinimumHeightRequest="32" Padding="14,0" Clicked="OnSetupApplyClicked" />
                     </HorizontalStackLayout>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Quick Engine vs Engine Match overlay (with named ECO openings & EPD/PGN opening books) -->
+        <Grid x:Name="EngineMatchOverlay" IsVisible="False" Grid.Row="0" Grid.RowSpan="5" BackgroundColor="#B8000000" Padding="20">
+            <Border x:Name="EngineMatchCard" StrokeThickness="1" Padding="12" HorizontalOptions="Fill" VerticalOptions="Fill" MaximumWidthRequest="720" MaximumHeightRequest="560">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="10" />
+                </Border.StrokeShape>
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" RowSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label x:Name="EvETitleLabel" Text="Engine vs Engine Match" FontSize="16" FontAttributes="Bold" VerticalOptions="Center" />
+                        <Label Grid.Column="1" x:Name="EvEHintLabel" Text="Quick match on Main Board (no tournament needed)" FontSize="11" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                    </Grid>
+
+                    <!-- White vs Black pickers + Swap -->
+                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto,*" ColumnSpacing="6">
+                        <Label x:Name="EvEWhiteCaption" Text="White" FontSize="11" VerticalOptions="Center" />
+                        <Picker Grid.Column="1" x:Name="EvEWhitePicker" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" MinimumWidthRequest="0" />
+                        <Button Grid.Column="2" x:Name="EvESwapButton" Text="⇄" FontSize="12" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" Clicked="OnEvESwapClicked" />
+                        <Label Grid.Column="3" x:Name="EvEBlackCaption" Text="Black" FontSize="11" VerticalOptions="Center" />
+                        <Picker Grid.Column="4" x:Name="EvEBlackPicker" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" MinimumWidthRequest="0" />
+                    </Grid>
+
+                    <!-- Search limit (TC / Nodes / Movetime) -->
+                    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                        <Label x:Name="EvELimitCaption" Text="Limit" FontSize="11" VerticalOptions="Center" />
+                        <Picker Grid.Column="1" x:Name="EvELimitModePicker" WidthRequest="110" MinimumWidthRequest="96" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnEvELimitModeChanged" />
+                        <Entry Grid.Column="2" x:Name="EvELimitValueEntry" Text="5:00+0" Placeholder="e.g. 5:00+0, 3:00+2, 10+0.1" FontSize="11" MinimumWidthRequest="0"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    </Grid>
+
+                    <!-- Starting position / Opening mode -->
+                    <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                        <Label x:Name="EvEOpeningCaption" Text="Opening" FontSize="11" VerticalOptions="Center" />
+                        <Picker Grid.Column="1" x:Name="EvEOpeningModePicker" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" MinimumWidthRequest="0" SelectedIndexChanged="OnEvEOpeningModeChanged" />
+                    </Grid>
+
+                    <!-- Opening search / book browser area -->
+                    <Grid Grid.Row="4" x:Name="EvEOpeningSection" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="5" IsVisible="False">
+                        <Grid Grid.Row="0" x:Name="EvEBookFileBar" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
+                            <Entry x:Name="EvEBookPathEntry" Placeholder="Choose an .epd or .pgn opening book…" FontSize="11" MinimumWidthRequest="0"
+                                   IsReadOnly="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                            <Button Grid.Column="1" x:Name="EvEBookBrowseButton" Text="Browse book…" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnEvEBrowseBookClicked" />
+                        </Grid>
+
+                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Entry x:Name="EvEOpeningFilterEntry" Placeholder="Search opening by name or ECO (e.g. Sicilian, Ruy Lopez, London, B90)…" FontSize="11" MinimumWidthRequest="0"
+                                   TextChanged="OnEvEOpeningFilterChanged" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                            <Button Grid.Column="1" x:Name="EvERandomOpeningButton" Text="Random" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnEvERandomOpeningClicked" />
+                        </Grid>
+
+                        <Label Grid.Row="2" x:Name="EvEOpeningSelectedLabel" FontSize="11" LineBreakMode="TailTruncation" />
+
+                        <Border Grid.Row="3" x:Name="EvEOpeningListCard" StrokeThickness="1" Padding="4">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <ScrollView>
+                                <VerticalStackLayout x:Name="EvEOpeningList" Spacing="2" Padding="0,0,12,0" />
+                            </ScrollView>
+                        </Border>
+                    </Grid>
+
+                    <Label Grid.Row="5" x:Name="EvEErrorLabel" FontSize="11" TextColor="#e05555" IsVisible="False" LineBreakMode="WordWrap" />
+
+                    <Grid Grid.Row="6" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                        <Button Grid.Column="0" x:Name="EvELoadOpeningOnlyButton" Text="Load opening only" FontSize="11" HeightRequest="32" MinimumHeightRequest="32" Padding="10,0" IsVisible="False" Clicked="OnEvELoadOpeningOnlyClicked" />
+                        <Button Grid.Column="2" x:Name="EvECancelButton" Text="Cancel" FontSize="12" HeightRequest="32" MinimumHeightRequest="32" Padding="14,0" Clicked="OnEvECancelClicked" />
+                        <Button Grid.Column="3" x:Name="EvEStartButton" Text="Start match" FontSize="12" HeightRequest="32" MinimumHeightRequest="32" Padding="14,0" Clicked="OnEvEStartClicked" />
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
