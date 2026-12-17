@@ -139,9 +139,10 @@ public sealed class FastChessSession : IAsyncDisposable
         string engineId, int? nodes = null, int? depth = null, int? movetimeMs = null,
         bool infinite = false, int? multiPv = null, long? wtime = null, long? btime = null,
         long? winc = null, long? binc = null, bool ponder = false, string? ponderMove = null,
-        CancellationToken ct = default)
+        int? ply = null, CancellationToken ct = default)
     {
         var body = new JsonObject { ["engine_id"] = engineId };
+        if (ply is not null) body["ply"] = ply.Value;
         if (ponder)
         {
             body["ponder"] = true;

@@ -36,6 +36,8 @@ public partial class MainPage : ContentPage
 
     bool analysisOn;
     bool analysisLoaded;
+    int analysisRestartGen;
+    readonly SemaphoreSlim analysisGate = new(1, 1);
     bool playLoaded;
     bool watchOn;
     bool watchPaused;
@@ -155,6 +157,7 @@ public partial class MainPage : ContentPage
         if (analysisOn)
         {
             analysisOn = false;
+            Interlocked.Increment(ref analysisRestartGen);
             AnalyzeButton.Text = "Analyze";
             try { await session.EngineStopAsync("analysis"); } catch { }
             ResetAnalysisUi();
@@ -952,6 +955,7 @@ public partial class MainPage : ContentPage
         if (analysisOn)
         {
             analysisOn = false;
+            Interlocked.Increment(ref analysisRestartGen);
             AnalyzeButton.Text = "Analyze";
             ApplyTheme();
             try { await session.EngineStopAsync("analysis"); } catch { }
@@ -961,33 +965,18 @@ public partial class MainPage : ContentPage
             return;
         }
         if (!await EnsureEngineLoadedAsync("analysis", analysis: true)) return;
-        // Analyzing while viewing history branches from the scrubbed position:
-        // move the daemon to that prefix first so MultiPV runs on what is shown.
-        if (vm.IsViewingHistory)
-        {
-            try
-            {
-                var prefix = vm.History.Take(vm.ViewingPly).Select(h => h.Uci).ToList();
-                var start = vm.StartFen == StartPos ? null : vm.StartFen;
-                var st = await session.SetPositionAsync(start, prefix);
-                ClearLocalGameOver();
-                ResetClocksForTc();
-                ApplyDaemonState(st, isMove: false);
-            }
-            catch (Exception ex)
-            {
-                vm.SetStatus($"Position error: {ex.Message}");
-                return;
-            }
-        }
+        // Analyze the currently viewed ply non-destructively (never truncate game history!).
+        var targetPly = vm.ViewingPly;
         try
         {
             analysisOn = true;
             AnalyzeButton.Text = "Stop analysis";
             ApplyTheme();
             ResetAnalysisUi();
-            await session.EngineGoAsync("analysis", infinite: true, multiPv: SelectedMultiPv());
-            vm.SetStatus($"Analyzing with MultiPV {SelectedMultiPv()}…");
+            await session.EngineGoAsync("analysis", infinite: true, multiPv: SelectedMultiPv(), ply: targetPly);
+            vm.SetStatus(vm.IsViewingHistory
+                ? $"Analyzing ply {targetPly}/{vm.History.Count} (MultiPV {SelectedMultiPv()}) — full game preserved."
+                : $"Analyzing with MultiPV {SelectedMultiPv()}…");
         }
         catch (Exception ex)
         {
@@ -1001,15 +990,29 @@ public partial class MainPage : ContentPage
     async Task RestartAnalysisAsync()
     {
         if (!analysisOn || session is null || !analysisLoaded) return;
+        var gen = Interlocked.Increment(ref analysisRestartGen);
+        await analysisGate.WaitAsync();
         try
         {
+            if (!analysisOn || session is null || !analysisLoaded || gen != Volatile.Read(ref analysisRestartGen))
+                return;
+            var targetPly = vm.ViewingPly;
             await session.EngineStopAsync("analysis");
+            if (!analysisOn || session is null || gen != Volatile.Read(ref analysisRestartGen))
+                return;
             ResetAnalysisUi();
-            await session.EngineGoAsync("analysis", infinite: true, multiPv: SelectedMultiPv());
+            await session.EngineGoAsync("analysis", infinite: true, multiPv: SelectedMultiPv(), ply: targetPly);
+            vm.SetStatus(vm.IsViewingHistory
+                ? $"Analyzing ply {targetPly}/{vm.History.Count} (MultiPV {SelectedMultiPv()}) — full game preserved."
+                : $"Analyzing with MultiPV {SelectedMultiPv()}…");
         }
         catch (Exception ex)
         {
             vm.SetStatus($"Analysis error: {ex.Message}");
+        }
+        finally
+        {
+            analysisGate.Release();
         }
     }
 
@@ -1025,6 +1028,7 @@ public partial class MainPage : ContentPage
         if (analysisOn)
         {
             analysisOn = false;
+            Interlocked.Increment(ref analysisRestartGen);
             AnalyzeButton.Text = "Analyze";
             try { await session.EngineStopAsync("analysis"); } catch { }
             ResetAnalysisUi();
@@ -1337,6 +1341,7 @@ public partial class MainPage : ContentPage
         if (analysisOn)
         {
             analysisOn = false;
+            Interlocked.Increment(ref analysisRestartGen);
             AnalyzeButton.Text = "Analyze";
             try { await session.EngineStopAsync("analysis"); } catch { }
             ResetAnalysisUi();
@@ -1369,6 +1374,7 @@ public partial class MainPage : ContentPage
         if (analysisOn)
         {
             analysisOn = false;
+            Interlocked.Increment(ref analysisRestartGen);
             AnalyzeButton.Text = "Analyze";
             try { await session.EngineStopAsync("analysis"); } catch { }
             ResetAnalysisUi();
@@ -1534,10 +1540,13 @@ public partial class MainPage : ContentPage
     void ScrubTo(int ply)
     {
         if (vm.BoardState is null) return;
+        var prev = vm.ViewingPly;
         vm.ShowPly(ply);
         RefreshHistory();
         UpdatePlayerBars();
         Board.Repaint();
+        if (analysisOn && vm.ViewingPly != prev)
+            _ = RestartAnalysisAsync();
     }
 
     void OnLiveClicked(object? sender, EventArgs e) => ScrubTo(vm.History.Count);

@@ -127,4 +127,45 @@ public class TelemetryAndAnnotationsTests
         Assert.True(ann.IsEmpty);
         Assert.False(ann.Clear());
     }
+
+    [Fact]
+    public void MainViewModel_AnalyzingScrubbedPly_PreservesFullHistoryAndShowsArrowsAtScrubbedPly()
+    {
+        var themes = new FastChessGui.Themes.ThemeManager(FastChessGui.Themes.ThemeLoader.LoadEmbedded(), "Neon Lime");
+        var vm = new FastChessGui.ViewModels.MainViewModel(themes);
+        var history = new[]
+        {
+            new HistoryEntry("e2e4", "e4", "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"),
+            new HistoryEntry("e7e5", "e5", "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"),
+            new HistoryEntry("g1f3", "Nf3", "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"),
+            new HistoryEntry("b8c6", "Nc6", "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"),
+        };
+        vm.ApplyBoardState(new ChessBoardState(
+            history[^1].Fen,
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "white", false, false, "ongoing", "none",
+            Array.Empty<string>(), Array.Empty<string>(), history));
+
+        // Scrub back to ply 2 (after 1...e5) and receive analysis info
+        vm.ShowPly(2);
+        Assert.Equal(2, vm.ViewingPly);
+        Assert.True(vm.IsViewingHistory);
+
+        vm.UpdateAnalysis(new EngineInfo(
+            "analysis", Depth: 18, SelDepth: 26, IsMate: false, ScoreValue: 35,
+            Nodes: 10000, Nps: 50000, TimeMs: 200, MultiPv: 1,
+            Pv: new[] { "g1f3", "b8c6" }, PvSan: new[] { "Nf3", "Nc6" }, Bound: null));
+
+        // Full 4-ply history must remain intact!
+        Assert.Equal(4, vm.History.Count);
+        Assert.Equal(4, vm.PlyEvals.Count);
+        Assert.Equal(35, vm.PlyEvals[1]?.Value);
+        Assert.Null(vm.PlyEvals[3]);
+
+        // Arrows show on the analyzed ply (2), and hide when scrubbing away to ply 3.
+        Assert.Single(vm.Arrows);
+        Assert.Equal("g1", vm.Arrows[0].From);
+        vm.ShowPly(3);
+        Assert.Empty(vm.Arrows);
+    }
 }

@@ -452,9 +452,10 @@ public class BoardView : RepaintableCanvasView
             }
         }
 
-        // PV / best-move arrows (primary accent, secondary muted). Hidden while
-        // scrubbing history since the line belongs to the live position.
-        if (vm is not null && vm.Arrows.Count > 0 && !vm.IsViewingHistory)
+        // PV / best-move arrows (primary accent, secondary muted). MainViewModel.Arrows
+        // filters to the currently viewed ply so scrubbing during live analysis shows
+        // arrows for the analyzed ply without showing stale live-position arrows.
+        if (vm is not null && vm.Arrows.Count > 0)
         {
             foreach (var arrow in vm.Arrows)
             {

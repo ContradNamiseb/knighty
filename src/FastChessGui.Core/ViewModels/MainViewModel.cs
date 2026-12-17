@@ -26,6 +26,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     bool showPvArrows = true;
     ChessBoardState? boardState;
     int viewingPly = -1;
+    int? arrowsPly;
     IReadOnlyList<MoveQuality> moveQualities = Array.Empty<MoveQuality>();
     GameReportSummary gameReport = new(0, 0, 0, 0, 0, 0, 0);
     EcoOpening? opening;
@@ -126,6 +127,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         viewingPly = s.History.Count;
         selected = null;
         arrows.Clear();
+        arrowsPly = null;
         if (plyEvals.Count < s.History.Count)
             while (plyEvals.Count < s.History.Count) plyEvals.Add(null);
         else if (plyEvals.Count > s.History.Count)
@@ -232,6 +234,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         analysisLines.Clear();
         arrows.Clear();
+        arrowsPly = null;
         AnalysisText = string.Empty;
         OnPropertyChanged(nameof(Arrows));
     }
@@ -248,9 +251,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    // Ranked PV arrows, primary (MultiPV 1) first; empty when toggle is off.
+    // Ranked PV arrows, primary (MultiPV 1) first; empty when toggle is off
+    // or when arrows belong to a different ply than the currently viewed position.
     public IReadOnlyList<BoardArrow> Arrows =>
-        showPvArrows ? arrows.Values.OrderBy(a => a.Rank).ToArray() : Array.Empty<BoardArrow>();
+        showPvArrows && arrows.Count > 0 && (!IsViewingHistory || arrowsPly == viewingPly)
+            ? arrows.Values.OrderBy(a => a.Rank).ToArray()
+            : Array.Empty<BoardArrow>();
 
     // Per-ply White-POV evaluations (ply 1..N) + graph points (with ply 0 start).
     public IReadOnlyList<UciScore?> PlyEvals => plyEvals;
@@ -267,14 +273,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(EvalPoints));
     }
 
-    public void RecordEvalWhitePov(UciScore? score)
+    public void RecordEvalWhitePov(UciScore? score, int? atPly = null)
     {
         if (boardState is null)
             return;
-        var ply = boardState.History.Count;
-        if (ply <= 0)
+        var ply = atPly ?? boardState.History.Count;
+        if (ply <= 0 || ply > boardState.History.Count)
             return;
-        while (plyEvals.Count < ply) plyEvals.Add(null);
+        while (plyEvals.Count < boardState.History.Count) plyEvals.Add(null);
         var old = plyEvals[ply - 1];
         if (Equals(old, score))
             return;
@@ -292,7 +298,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         AnalysisText = string.Join('\n', analysisLines.OrderBy(kv => kv.Key).Select(kv => kv.Value));
         var arrow = BoardArrows.FromPv(info.MultiPv, info.Pv);
         var old = arrows.TryGetValue(info.MultiPv, out var existing) ? existing : null;
-        if (!Equals(old, arrow))
+        var prevPly = arrowsPly;
+        arrowsPly = viewingPly;
+        if (!Equals(old, arrow) || prevPly != arrowsPly)
         {
             if (arrow is null) arrows.Remove(info.MultiPv);
             else arrows[info.MultiPv] = arrow;
@@ -307,7 +315,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             var stats = tel.FormatBarText();
             EngineText = string.IsNullOrEmpty(pv) ? $"{info.Engine} · {stats}" : $"{info.Engine} · {stats} · {pv}";
             SetSideTelemetry(State.SideToMove, tel);
-            RecordEvalWhitePov(new UciScore(info.IsMate, info.ScoreValue, info.Bound));
+            RecordEvalWhitePov(new UciScore(info.IsMate, info.ScoreValue, info.Bound), atPly: viewingPly);
         }
     }
 
