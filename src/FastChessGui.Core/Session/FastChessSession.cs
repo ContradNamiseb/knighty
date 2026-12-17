@@ -138,9 +138,15 @@ public sealed class FastChessSession : IAsyncDisposable
     public Task EngineGoAsync(
         string engineId, int? nodes = null, int? depth = null, int? movetimeMs = null,
         bool infinite = false, int? multiPv = null, long? wtime = null, long? btime = null,
-        long? winc = null, long? binc = null, CancellationToken ct = default)
+        long? winc = null, long? binc = null, bool ponder = false, string? ponderMove = null,
+        CancellationToken ct = default)
     {
         var body = new JsonObject { ["engine_id"] = engineId };
+        if (ponder)
+        {
+            body["ponder"] = true;
+            if (!string.IsNullOrWhiteSpace(ponderMove)) body["ponder_move"] = ponderMove;
+        }
         if (nodes is not null) body["nodes"] = nodes.Value;
         else if (depth is not null) body["depth"] = depth.Value;
         else if (movetimeMs is not null) body["movetime"] = movetimeMs.Value;
@@ -155,6 +161,9 @@ public sealed class FastChessSession : IAsyncDisposable
         if (multiPv is not null) body["multipv"] = multiPv.Value;
         return RequestAsync("engine_go", body, ct);
     }
+
+    public Task EnginePonderHitAsync(string engineId, CancellationToken ct = default) =>
+        RequestAsync("engine_ponderhit", new JsonObject { ["engine_id"] = engineId }, ct);
 
     public Task EngineStopAsync(string engineId, CancellationToken ct = default) =>
         RequestAsync("engine_stop", new JsonObject { ["engine_id"] = engineId }, ct);
@@ -263,10 +272,13 @@ public sealed class FastChessSession : IAsyncDisposable
                     EngineInfoReceived?.Invoke(this, EngineInfo.FromJson(ev));
                     break;
                 case "bestmove":
+                    var ponder = Str(ev, "ponder");
                     BestMoveReceived?.Invoke(this, new BestMove(
                         Str(ev, "engine"), Str(ev, "move"),
                         ev.TryGetProperty("ok", out var bok) && bok.ValueKind == JsonValueKind.True,
-                        ev.TryGetProperty("infinite", out var inf) && inf.ValueKind == JsonValueKind.True));
+                        ev.TryGetProperty("infinite", out var inf) && inf.ValueKind == JsonValueKind.True,
+                        string.IsNullOrEmpty(ponder) ? null : ponder,
+                        ev.TryGetProperty("was_ponder", out var wp) && wp.ValueKind == JsonValueKind.True));
                     break;
             }
         }

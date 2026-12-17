@@ -164,6 +164,25 @@ public class EvalGraphView : RepaintableCanvasView
         };
         canvas.DrawPath(curve, curveStroke);
 
+        // Subtle move-quality markers (Inaccuracy / Mistake / Blunder) on the curve.
+        var qualities = vm?.MoveQualities;
+        if (qualities is not null && qualities.Count > 0)
+        {
+            var dotR = Math.Max(2.2f, h * 0.044f);
+            for (var i = 0; i < qualities.Count && i + 1 < points.Count; i++)
+            {
+                var q = qualities[i];
+                if (q == MoveQuality.Normal) continue;
+                fill.Color = q switch
+                {
+                    MoveQuality.Blunder => SKColor.Parse("#ef4444"),
+                    MoveQuality.Mistake => SKColor.Parse("#f97316"),
+                    _ => SKColor.Parse("#eab308"),
+                };
+                canvas.DrawCircle(X(i + 1), Y(points[i + 1].Value), dotR, fill);
+            }
+        }
+
         var vp = Math.Clamp(vm?.ViewingPly ?? maxPly, 0, maxPly);
         var mx = X(vp);
         using var marker = new SKPaint
@@ -174,8 +193,11 @@ public class EvalGraphView : RepaintableCanvasView
         fill.Color = accent;
         canvas.DrawCircle(mx, Y(points[vp].Value), Math.Max(2.5f, h * 0.05f), fill);
 
-        // Current eval tooltip near the marker.
-        var tip = points[vp].Tooltip;
+        // Current eval tooltip near the marker (with move quality glyph if any).
+        var qGlyph = vp > 0 && qualities is not null && vp - 1 < qualities.Count
+            ? MoveClassifier.Glyph(qualities[vp - 1])
+            : string.Empty;
+        var tip = string.IsNullOrEmpty(qGlyph) ? points[vp].Tooltip : $"{points[vp].Tooltip} {qGlyph}";
         using var tipFont = new SKFont(ConsolasFace, Math.Clamp(h * 0.19f, 9f, 12f));
         using var tipPaint = new SKPaint { Color = accent, IsAntialias = true };
         var tipWidth = tip.Length * tipFont.Size * 0.62f;

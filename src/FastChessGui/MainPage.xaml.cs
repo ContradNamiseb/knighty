@@ -43,7 +43,14 @@ public partial class MainPage : ContentPage
     bool watchBLoaded;
     bool watchThinking;
     bool autoReply;
+    bool ponderOn;
+    bool enginePondering;
+    string? activePonderMove;
     bool engineThinking;
+    string? premoveSelectSquare;
+    (string From, string To)? queuedPremove;
+    bool setupSyncing;
+    readonly List<(Button Btn, Piece? Piece)> setupPaletteButtons = new();
     bool localGameOver;
     string? localGameOverReason;
     string? localGameOverResult;
@@ -70,6 +77,11 @@ public partial class MainPage : ContentPage
         EvalGraph.PlySelected += ply => ScrubTo(ply);
         Board.SquareTapped += OnSquareTapped;
         Board.MoveDropped += OnMoveDropped;
+        Board.RightClicked += CancelPremove;
+        SetupBoardCanvas.BoardEdited += RefreshSetupPreview;
+        SetupSidePicker.ItemsSource = new[] { "White", "Black" };
+        SetupSidePicker.SelectedIndex = 0;
+        BuildSetupPalette();
 
         ThemePicker.ItemsSource = vm.Themes.Available.Select(t => t.Name).ToList();
         ThemePicker.SelectedItem = vm.Theme.Name;
@@ -226,6 +238,12 @@ public partial class MainPage : ContentPage
         Add(Windows.System.VirtualKey.Right, () => ScrubTo(vm.ViewingPly + 1));
         Add(Windows.System.VirtualKey.Home, () => ScrubTo(0));
         Add(Windows.System.VirtualKey.End, () => ScrubTo(vm.History.Count));
+        Add(Windows.System.VirtualKey.Escape, () =>
+        {
+            if (BoardSetupOverlay.IsVisible) OnSetupCancelClicked(null, EventArgs.Empty);
+            else if (PgnPickerOverlay.IsVisible) OnPgnPickerCancel(null, EventArgs.Empty);
+            else CancelPremove();
+        });
     }
 #else
     void HookKeyboard() { }
@@ -367,7 +385,7 @@ public partial class MainPage : ContentPage
         EngineBar.BackgroundColor = panel;
         EngineBar.Stroke = new SolidColorBrush(border);
 
-        foreach (var caption in new[] { EngineCaption, MultiPvCaption, AutoReplyCaption, OpponentCaption, ArrowsCaption, ThemeCaption, TcCaption, PlayAsCaption })
+        foreach (var caption in new[] { EngineCaption, MultiPvCaption, AutoReplyCaption, PonderCaption, OpponentCaption, ArrowsCaption, ThemeCaption, TcCaption, PlayAsCaption })
             caption.TextColor = muted;
 
         foreach (var bar in new[] { TopPlayerBar, BottomPlayerBar })
@@ -392,6 +410,8 @@ public partial class MainPage : ContentPage
         EngineLabel.TextColor = muted;
         AnalysisLabel.TextColor = text;
         GameLabel.TextColor = text;
+        OpeningLabel.TextColor = accent;
+        ReportLabel.TextColor = muted;
         NotationScroll.BackgroundColor = panel;
 
         foreach (var clockCard in new[] { TopClockCard, BottomClockCard })
@@ -399,7 +419,7 @@ public partial class MainPage : ContentPage
 
         foreach (var b in new[] { NewButton, AnalyzeButton, TournamentButton, EnginesButton, FlipButton,
                      ConsoleButton, SoundButton, EngineMoveButton, MoveNowButton, WatchButton, LiveButton,
-                     TakebackButton, ResignButton, OpenPgnButton, SavePgnButton, CopyFenButton, SetFenButton })
+                     TakebackButton, ResignButton, OpenPgnButton, SavePgnButton, CopyFenButton, SetFenButton, SetupBoardButton })
         {
             b.BackgroundColor = card;
             b.TextColor = text;
@@ -416,7 +436,7 @@ public partial class MainPage : ContentPage
             p.BackgroundColor = card;
             p.TextColor = text;
         }
-        foreach (var sw in new[] { AutoReplySwitch, ArrowsSwitch })
+        foreach (var sw in new[] { AutoReplySwitch, PonderSwitch, ArrowsSwitch })
             sw.OnColor = accent;
 
         FenEntry.BackgroundColor = card;
@@ -431,6 +451,7 @@ public partial class MainPage : ContentPage
         PgnCancelButton.TextColor = text;
         if (PgnPickerOverlay.IsVisible)
             RefreshPgnPickerRows();
+        ApplyBoardSetupTheme(t, panel, card, border, text, muted, accent, accentText);
         StatusBar.BackgroundColor = panel;
         StatusBar.Stroke = new SolidColorBrush(border);
         FooterLabel.TextColor = muted;
@@ -453,6 +474,17 @@ public partial class MainPage : ContentPage
         AnalysisLabel.Text = vm.AnalysisText;
         AnalysisScroll.IsVisible = vm.AnalysisText.Length > 0;
         FooterLabel.Text = vm.StatusText;
+        SyncOpeningAndReport();
+    }
+
+    void SyncOpeningAndReport()
+    {
+        var op = vm.Opening;
+        OpeningLabel.Text = op?.Label ?? string.Empty;
+        OpeningLabel.IsVisible = op is not null;
+        var rep = vm.GameReport;
+        ReportLabel.Text = rep.HasData ? rep.CompactText : string.Empty;
+        ReportLabel.IsVisible = rep.HasData;
     }
 
     void SyncLabel(string? name)
@@ -467,6 +499,10 @@ public partial class MainPage : ContentPage
             case nameof(MainViewModel.AnalysisText):
                 AnalysisLabel.Text = vm.AnalysisText;
                 AnalysisScroll.IsVisible = vm.AnalysisText.Length > 0;
+                break;
+            case nameof(MainViewModel.Opening):
+            case nameof(MainViewModel.GameReport):
+                SyncOpeningAndReport();
                 break;
             case nameof(MainViewModel.StatusText): FooterLabel.Text = vm.StatusText; break;
             case nameof(MainViewModel.Selected):
@@ -595,8 +631,71 @@ public partial class MainPage : ContentPage
 
     // --- board interaction ---------------------------------------------------
 
+    bool CanQueuePremove() =>
+        sessionReady && session is not null && !vm.IsViewingHistory && !vm.GameOver &&
+        !localGameOver && !watchOn && engineThinking;
+
+    void SetQueuedPremove(string from, string to)
+    {
+        premoveSelectSquare = null;
+        queuedPremove = (from, to);
+        vm.SelectSquare(null);
+        vm.SetPremove(from, to);
+        vm.SetStatus($"Premove queued: {from}{to} (right-click or Esc to cancel).");
+        Board.Repaint();
+    }
+
+    void CancelPremove()
+    {
+        if (queuedPremove is null && premoveSelectSquare is null)
+            return;
+        queuedPremove = null;
+        premoveSelectSquare = null;
+        vm.SetPremove(null, null);
+        if (engineThinking)
+        {
+            vm.SelectSquare(null);
+            vm.SetStatus("Premove cancelled.");
+        }
+        Board.Repaint();
+    }
+
     void OnSquareTapped(string square)
     {
+        if (CanQueuePremove())
+        {
+            var piece = vm.State[square];
+            if (premoveSelectSquare is null)
+            {
+                if (piece is not null && piece.Side == playerSide)
+                {
+                    premoveSelectSquare = square;
+                    vm.SelectSquare(square);
+                }
+                else if (queuedPremove is not null)
+                {
+                    CancelPremove();
+                }
+                Board.Repaint();
+                return;
+            }
+            if (square == premoveSelectSquare)
+            {
+                premoveSelectSquare = null;
+                vm.SelectSquare(null);
+                Board.Repaint();
+                return;
+            }
+            if (piece is not null && piece.Side == playerSide)
+            {
+                premoveSelectSquare = square;
+                vm.SelectSquare(square);
+                Board.Repaint();
+                return;
+            }
+            SetQueuedPremove(premoveSelectSquare, square);
+            return;
+        }
         if (!CanPlay() || vm.Selected is null)
         {
             if (CanPlay() && vm.LegalMoves.Any(m => m.StartsWith(square, StringComparison.Ordinal)))
@@ -624,7 +723,16 @@ public partial class MainPage : ContentPage
         Board.Repaint();
     }
 
-    void OnMoveDropped(string from, string to) => _ = TryHumanMoveAsync(from, to);
+    void OnMoveDropped(string from, string to)
+    {
+        if (CanQueuePremove())
+        {
+            if (vm.State[from] is { } p && p.Side == playerSide && from != to)
+                SetQueuedPremove(from, to);
+            return;
+        }
+        _ = TryHumanMoveAsync(from, to);
+    }
 
     bool CanPlay()
     {
@@ -648,18 +756,35 @@ public partial class MainPage : ContentPage
         }
     }
 
+    async Task StopPonderAsync()
+    {
+        if (!enginePondering)
+            return;
+        enginePondering = false;
+        activePonderMove = null;
+        if (session is not null && sessionReady && playLoaded)
+        {
+            try { await session.EngineStopAsync("play"); } catch { }
+        }
+    }
+
     async Task StopActivePlayAndWatchAsync()
     {
+        CancelPremove();
         if (session is null || !sessionReady)
         {
             engineThinking = false;
+            enginePondering = false;
+            activePonderMove = null;
             watchOn = false;
             watchThinking = false;
             return;
         }
-        if (engineThinking)
+        if (engineThinking || enginePondering)
         {
             engineThinking = false;
+            enginePondering = false;
+            activePonderMove = null;
             try { await session.EngineStopAsync("play"); } catch { }
         }
         if (watchOn || watchThinking)
@@ -673,7 +798,7 @@ public partial class MainPage : ContentPage
         }
     }
 
-    async Task TryHumanMoveAsync(string from, string to)
+    async Task TryHumanMoveAsync(string from, string to, bool autoQueenPromotion = false)
     {
         if (!CanPlay()) { Board.Repaint(); return; }
         watchShown = false;
@@ -688,25 +813,62 @@ public partial class MainPage : ContentPage
         var uci = from + to;
         if (candidates.Any(m => m.Length == 5))
         {
-            var choice = await DisplayActionSheetAsync("Promote to", "Cancel", null, "Queen", "Rook", "Bishop", "Knight");
-            if (string.IsNullOrEmpty(choice) || choice == "Cancel")
+            if (autoQueenPromotion)
             {
-                vm.SelectSquare(null);
-                Board.Repaint();
-                return;
+                uci += "q";
             }
-            uci += choice switch { "Rook" => "r", "Bishop" => "b", "Knight" => "n", _ => "q" };
+            else
+            {
+                var choice = await DisplayActionSheetAsync("Promote to", "Cancel", null, "Queen", "Rook", "Bishop", "Knight");
+                if (string.IsNullOrEmpty(choice) || choice == "Cancel")
+                {
+                    vm.SelectSquare(null);
+                    Board.Repaint();
+                    return;
+                }
+                uci += choice switch { "Rook" => "r", "Bishop" => "b", "Knight" => "n", _ => "q" };
+            }
         }
         vm.SelectSquare(null);
         try
         {
+            var ponderHit = enginePondering && string.Equals(activePonderMove, uci, StringComparison.Ordinal);
+            if (enginePondering && !ponderHit)
+                await StopPonderAsync();
+
             var st = await session!.ApplyMoveAsync(uci);
             ApplyDaemonState(st, isMove: true);
             if (vm.History.Count > 0 && !st.GameOver)
                 vm.SetStatus($"{vm.History[^1].San} played.");
             if (analysisOn) await RestartAnalysisAsync();
             if (autoReply && vm.State.SideToMove != playerSide && !vm.GameOver && !localGameOver)
-                await EngineMoveAsync();
+            {
+                if (ponderHit)
+                {
+                    enginePondering = false;
+                    activePonderMove = null;
+                    engineThinking = true;
+                    UpdatePlayerBars();
+                    try
+                    {
+                        await session.EnginePonderHitAsync("play");
+                        vm.SetStatus("Ponder hit — engine thinking…");
+                    }
+                    catch
+                    {
+                        engineThinking = false;
+                        await EngineMoveAsync();
+                    }
+                }
+                else
+                {
+                    await EngineMoveAsync();
+                }
+            }
+            else if (ponderHit)
+            {
+                await StopPonderAsync();
+            }
         }
         catch (Exception ex)
         {
@@ -862,10 +1024,19 @@ public partial class MainPage : ContentPage
     void OnAutoReplyToggled(object? sender, ToggledEventArgs e)
     {
         autoReply = e.Value;
+        if (!autoReply) _ = StopPonderAsync();
         UpdatePlayerBars();
         vm.SetStatus(autoReply ? "Auto engine reply is on." : "Auto engine reply is off.");
         if (autoReply)
             _ = MaybeAutoEngineMoveAsync();
+    }
+
+    async void OnPonderToggled(object? sender, ToggledEventArgs e)
+    {
+        ponderOn = e.Value;
+        if (!ponderOn)
+            await StopPonderAsync();
+        vm.SetStatus(ponderOn ? "Engine pondering is on." : "Engine pondering is off.");
     }
 
     void OnArrowsToggled(object? sender, ToggledEventArgs e)
@@ -880,6 +1051,7 @@ public partial class MainPage : ContentPage
     async Task EngineMoveAsync()
     {
         if (!CanPlay() || engineThinking || session is null) return;
+        await StopPonderAsync();
         // Pause the clock while a cold engine (e.g. Lc0) initializes weights/backend
         // so startup latency never flags the engine on move 1.
         var wasClockRunning = clockRunning;
@@ -907,16 +1079,38 @@ public partial class MainPage : ContentPage
 
     // Shared real-TC go for Human-vs-Engine play and Engine-vs-Engine watch:
     // clock TC passes wtime/btime/winc/binc, fixed TC passes nodes or movetime.
-    async Task GoForEngineAsync(string engineId, int? multiPv = null)
+    async Task GoForEngineAsync(string engineId, int? multiPv = null, bool ponder = false, string? ponderMove = null)
     {
         if (session is null) return;
         if (tcSpec.IsClock)
             await session.EngineGoAsync(engineId, multiPv: multiPv, wtime: whiteMs, btime: blackMs,
-                winc: tcSpec.IncrementMs, binc: tcSpec.IncrementMs);
+                winc: tcSpec.IncrementMs, binc: tcSpec.IncrementMs, ponder: ponder, ponderMove: ponderMove);
         else if (tcSpec.Kind == TimeControlKind.Nodes)
-            await session.EngineGoAsync(engineId, nodes: tcSpec.FixedLimit, multiPv: multiPv);
+            await session.EngineGoAsync(engineId, nodes: tcSpec.FixedLimit, multiPv: multiPv,
+                ponder: ponder, ponderMove: ponderMove);
         else
-            await session.EngineGoAsync(engineId, movetimeMs: tcSpec.FixedLimit, multiPv: multiPv);
+            await session.EngineGoAsync(engineId, movetimeMs: tcSpec.FixedLimit, multiPv: multiPv,
+                ponder: ponder, ponderMove: ponderMove);
+    }
+
+    async Task StartPonderAsync(string ponderMove)
+    {
+        if (!ponderOn || !autoReply || watchOn || engineThinking || enginePondering ||
+            vm.GameOver || localGameOver || !playLoaded || session is null)
+            return;
+        if (!vm.LegalMoves.Contains(ponderMove))
+            return;
+        try
+        {
+            enginePondering = true;
+            activePonderMove = ponderMove;
+            await GoForEngineAsync("play", ponder: true, ponderMove: ponderMove);
+        }
+        catch
+        {
+            enginePondering = false;
+            activePonderMove = null;
+        }
     }
 
     async void OnMoveNowClicked(object? sender, EventArgs e)
@@ -950,12 +1144,21 @@ public partial class MainPage : ContentPage
         }
         if (bm.Engine != "play")
             return;
+        if (bm.WasPonder)
+        {
+            enginePondering = false;
+            activePonderMove = null;
+            return;
+        }
         if (!engineThinking)
             return;
         engineThinking = false;
         UpdatePlayerBars();
         if (!bm.Ok || string.IsNullOrWhiteSpace(bm.Move) || session is null || localGameOver)
+        {
+            CancelPremove();
             return;
+        }
         try
         {
             var st = await session.ApplyMoveAsync(bm.Move);
@@ -963,9 +1166,30 @@ public partial class MainPage : ContentPage
             if (!st.GameOver)
                 vm.SetStatus($"Engine played {bm.Move}.");
             if (analysisOn) await RestartAnalysisAsync();
+
+            // Execute any armed premove immediately if it is legal after the engine reply.
+            if (queuedPremove is { } pm)
+            {
+                queuedPremove = null;
+                premoveSelectSquare = null;
+                vm.SetPremove(null, null);
+                Board.Repaint();
+                if (!st.GameOver && !localGameOver && vm.State.SideToMove == playerSide &&
+                    vm.LegalMoves.Any(m => m.StartsWith(pm.From + pm.To, StringComparison.Ordinal)))
+                {
+                    await TryHumanMoveAsync(pm.From, pm.To, autoQueenPromotion: true);
+                    return;
+                }
+            }
+
+            // Start pondering on the engine's predicted human reply when enabled.
+            if (ponderOn && autoReply && !st.GameOver && !localGameOver &&
+                !string.IsNullOrEmpty(bm.Ponder) && vm.State.SideToMove == playerSide)
+                await StartPonderAsync(bm.Ponder);
         }
         catch (Exception ex)
         {
+            CancelPremove();
             vm.SetStatus($"Engine move rejected: {ex.Message}");
         }
     }
@@ -1627,6 +1851,212 @@ public partial class MainPage : ContentPage
         {
             clockRunning = false;
             _ = FlagAsync(whiteMs <= 0 ? Side.White : Side.Black);
+        }
+    }
+
+    // --- board setup / position editor ---------------------------------------
+
+    void BuildSetupPalette()
+    {
+        var whites = new (Piece Piece, string Glyph)[]
+        {
+            (new(Side.White, PieceKind.King), "♔"),
+            (new(Side.White, PieceKind.Queen), "♕"),
+            (new(Side.White, PieceKind.Rook), "♖"),
+            (new(Side.White, PieceKind.Bishop), "♗"),
+            (new(Side.White, PieceKind.Knight), "♘"),
+            (new(Side.White, PieceKind.Pawn), "♙"),
+        };
+        var blacks = new (Piece Piece, string Glyph)[]
+        {
+            (new(Side.Black, PieceKind.King), "♚\uFE0E"),
+            (new(Side.Black, PieceKind.Queen), "♛\uFE0E"),
+            (new(Side.Black, PieceKind.Rook), "♜\uFE0E"),
+            (new(Side.Black, PieceKind.Bishop), "♝\uFE0E"),
+            (new(Side.Black, PieceKind.Knight), "♞\uFE0E"),
+            (new(Side.Black, PieceKind.Pawn), "♟\uFE0E"),
+        };
+        Button MakeBtn(Piece p, string glyph)
+        {
+            var btn = new Button
+            {
+                Text = glyph,
+                FontFamily = "Segoe UI Symbol",
+                FontSize = 18,
+                WidthRequest = 42,
+                HeightRequest = 38,
+                MinimumWidthRequest = 42,
+                MinimumHeightRequest = 38,
+                Padding = new Thickness(0),
+                CornerRadius = 6,
+            };
+            btn.Clicked += (_, _) => SelectSetupBrush(p);
+            setupPaletteButtons.Add((btn, p));
+            return btn;
+        }
+        foreach (var (p, g) in whites) SetupWhitePalette.Children.Add(MakeBtn(p, g));
+        foreach (var (p, g) in blacks) SetupBlackPalette.Children.Add(MakeBtn(p, g));
+        setupPaletteButtons.Add((SetupEraseButton, null));
+    }
+
+    void ApplyBoardSetupTheme(Theme t, Color panel, Color card, Color border, Color text, Color muted, Color accent, Color accentText)
+    {
+        BoardSetupCard.BackgroundColor = panel;
+        BoardSetupCard.Stroke = new SolidColorBrush(border);
+        BoardSetupTitle.TextColor = text;
+        BoardSetupHint.TextColor = muted;
+        SetupPaletteLabel.TextColor = text;
+        SetupSideLabel.TextColor = muted;
+        SetupCastleLabel.TextColor = muted;
+        foreach (var lbl in new[] { SetupWKLbl, SetupWQLbl, SetupBKLbl, SetupBQLbl })
+            lbl.TextColor = text;
+        SetupSidePicker.BackgroundColor = card;
+        SetupSidePicker.TextColor = text;
+        SetupFenPreview.TextColor = muted;
+        foreach (var b in new[] { SetupStartButton, SetupClearButton, SetupCancelButton })
+        {
+            b.BackgroundColor = card;
+            b.TextColor = text;
+        }
+        SetupApplyButton.BackgroundColor = accent;
+        SetupApplyButton.TextColor = accentText;
+        SetupBoardCanvas.Theme = t;
+        RefreshSetupPaletteTheme();
+        SetupBoardCanvas.Repaint();
+    }
+
+    void RefreshSetupPaletteTheme()
+    {
+        var t = vm.Theme;
+        var card = Color.FromArgb(t.Card);
+        var text = Color.FromArgb(t.Text);
+        var accent = Color.FromArgb(t.Accent);
+        var accentText = Color.FromArgb(t.AccentText);
+        foreach (var (btn, piece) in setupPaletteButtons)
+        {
+            var active = Equals(SetupBoardCanvas.ActiveBrush, piece);
+            btn.BackgroundColor = active ? accent : card;
+            btn.TextColor = active ? accentText : text;
+        }
+    }
+
+    void SelectSetupBrush(Piece? piece)
+    {
+        SetupBoardCanvas.ActiveBrush = piece;
+        RefreshSetupPaletteTheme();
+    }
+
+    void OnSetupBoardClicked(object? sender, EventArgs e)
+    {
+        if (!sessionReady || session is null) { vm.SetStatus("No fastchess session."); return; }
+        var fen = string.IsNullOrWhiteSpace(vm.CurrentFen) ? BoardSetupModel.StartPositionFen : vm.CurrentFen;
+        SetupBoardCanvas.Model.LoadFen(fen);
+        SetupBoardCanvas.Flipped = vm.Flipped;
+        SetupBoardCanvas.Theme = vm.Theme;
+        SyncSetupControlsFromModel();
+        SetupErrorLabel.IsVisible = false;
+        BoardSetupOverlay.IsVisible = true;
+        SetupBoardCanvas.Repaint();
+    }
+
+    void SyncSetupControlsFromModel()
+    {
+        setupSyncing = true;
+        try
+        {
+            var m = SetupBoardCanvas.Model;
+            SetupSidePicker.SelectedIndex = m.SideToMove == Side.Black ? 1 : 0;
+            SetupWKCheck.IsChecked = m.WhiteCastleK;
+            SetupWQCheck.IsChecked = m.WhiteCastleQ;
+            SetupBKCheck.IsChecked = m.BlackCastleK;
+            SetupBQCheck.IsChecked = m.BlackCastleQ;
+            RefreshSetupPreview();
+        }
+        finally
+        {
+            setupSyncing = false;
+        }
+    }
+
+    void RefreshSetupPreview()
+    {
+        var fen = SetupBoardCanvas.Model.ToFen();
+        SetupFenPreview.Text = fen;
+        var err = SetupBoardCanvas.Model.ValidateBasic();
+        SetupErrorLabel.Text = err ?? string.Empty;
+        SetupErrorLabel.IsVisible = err is not null;
+    }
+
+    void OnSetupEraseClicked(object? sender, EventArgs e) => SelectSetupBrush(null);
+
+    void OnSetupStartClicked(object? sender, EventArgs e)
+    {
+        SetupBoardCanvas.Model.LoadStartPosition();
+        SyncSetupControlsFromModel();
+        SetupBoardCanvas.Repaint();
+    }
+
+    void OnSetupClearClicked(object? sender, EventArgs e)
+    {
+        SetupBoardCanvas.Model.Clear();
+        SyncSetupControlsFromModel();
+        SetupBoardCanvas.Repaint();
+    }
+
+    void OnSetupMetaChanged(object? sender, EventArgs e)
+    {
+        if (setupSyncing) return;
+        SetupBoardCanvas.Model.SideToMove = SetupSidePicker.SelectedIndex == 1 ? Side.Black : Side.White;
+        RefreshSetupPreview();
+    }
+
+    void OnSetupCastleChanged(object? sender, CheckedChangedEventArgs e)
+    {
+        if (setupSyncing) return;
+        var m = SetupBoardCanvas.Model;
+        m.WhiteCastleK = SetupWKCheck.IsChecked;
+        m.WhiteCastleQ = SetupWQCheck.IsChecked;
+        m.BlackCastleK = SetupBKCheck.IsChecked;
+        m.BlackCastleQ = SetupBQCheck.IsChecked;
+        RefreshSetupPreview();
+    }
+
+    void OnSetupCancelClicked(object? sender, EventArgs e)
+    {
+        BoardSetupOverlay.IsVisible = false;
+    }
+
+    async void OnSetupApplyClicked(object? sender, EventArgs e)
+    {
+        if (session is null || !sessionReady) return;
+        var err = SetupBoardCanvas.Model.ValidateBasic();
+        if (err is not null)
+        {
+            SetupErrorLabel.Text = err;
+            SetupErrorLabel.IsVisible = true;
+            return;
+        }
+        var fen = SetupBoardCanvas.Model.ToFen();
+        try
+        {
+            await StopActivePlayAndWatchAsync();
+            watchShown = false;
+            importedWhiteName = importedBlackName = null;
+            var st = await session.SetPositionAsync(fen);
+            ClearLocalGameOver();
+            ResetClocksForTc();
+            ApplyDaemonState(st, isMove: false);
+            if (playLoaded) await session.EngineNewGameAsync("play");
+            if (analysisOn) await RestartAnalysisAsync();
+            BoardSetupOverlay.IsVisible = false;
+            vm.SetStatus(st.GameOver
+                ? $"Game over: {st.Result} ({st.Termination})"
+                : "Position applied from Board Setup.");
+        }
+        catch (Exception ex)
+        {
+            SetupErrorLabel.Text = $"Position rejected: {ex.Message}";
+            SetupErrorLabel.IsVisible = true;
         }
     }
 

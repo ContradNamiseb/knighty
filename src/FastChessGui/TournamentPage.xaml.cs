@@ -221,6 +221,7 @@ public partial class TournamentPage : ContentPage
             StopButton.BackgroundColor = card;
             StopButton.TextColor = text;
             WatchTitleLabel.TextColor = text;
+            WatchOpeningLabel.TextColor = muted;
             WatchEvalLabel.TextColor = accent;
             WatchEngineLabel.TextColor = muted;
             WatchFooterLabel.TextColor = muted;
@@ -650,6 +651,8 @@ public partial class TournamentPage : ContentPage
         watchVm.ApplyBoardState(ChessBoardState.Empty);
         watchVm.ApplyWatchInfo(null, null, 0, null, Array.Empty<string>());
         WatchTitleLabel.Text = "Live Watch";
+        WatchOpeningLabel.Text = string.Empty;
+        WatchOpeningLabel.IsVisible = false;
         WatchEvalLabel.Text = watchVm.EvalText;
         WatchEngineLabel.Text = "Start a tournament to watch live games.";
         ResetWatchBars();
@@ -699,6 +702,9 @@ public partial class TournamentPage : ContentPage
             : g.Finished
                 ? $"Game {g.GameId} · {g.White} vs {g.Black} · {g.Result}"
                 : $"Live · Game {g.GameId} · {g.White} vs {g.Black}";
+        var opening = watchVm.Opening;
+        WatchOpeningLabel.Text = opening?.Label ?? string.Empty;
+        WatchOpeningLabel.IsVisible = opening is not null;
         OpenAnalysisButton.IsEnabled = true;
         UpdateWatchBars(g);
         RefreshWatchNotation(g);

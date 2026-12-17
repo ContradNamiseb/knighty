@@ -20,10 +20,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
     readonly List<UciScore?> plyEvals = new();
     int activeGameId = -1;
     string? selected;
+    string? premoveFrom;
+    string? premoveTo;
     bool flipped;
     bool showPvArrows = true;
     ChessBoardState? boardState;
     int viewingPly = -1;
+    IReadOnlyList<MoveQuality> moveQualities = Array.Empty<MoveQuality>();
+    GameReportSummary gameReport = new(0, 0, 0, 0, 0, 0, 0);
+    EcoOpening? opening;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -48,6 +53,42 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool IsViewingHistory => boardState is not null && viewingPly >= 0 && viewingPly < boardState.History.Count;
     public int ViewingPly => viewingPly;
     public string StartFen => boardState?.StartFen ?? "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    public EcoOpening? Opening => opening;
+    public IReadOnlyList<MoveQuality> MoveQualities => moveQualities;
+    public GameReportSummary GameReport => gameReport;
+    public string? PremoveFrom => premoveFrom;
+    public string? PremoveTo => premoveTo;
+
+    public void SetPremove(string? from, string? to)
+    {
+        if (premoveFrom == from && premoveTo == to) return;
+        premoveFrom = from;
+        premoveTo = to;
+        OnPropertyChanged(nameof(PremoveFrom));
+        OnPropertyChanged(nameof(PremoveTo));
+    }
+
+    void RefreshOpening()
+    {
+        var next = boardState is null || boardState.History.Count == 0
+            ? null
+            : EcoBook.Match(boardState.StartFen, boardState.History.Select(h => h.Uci).ToArray(), viewingPly);
+        if (!Equals(opening, next))
+        {
+            opening = next;
+            OnPropertyChanged(nameof(Opening));
+        }
+    }
+
+    void RefreshMoveQualities()
+    {
+        var startsWhite = !StartFen.Contains(" b ", StringComparison.Ordinal);
+        var (q, report) = MoveClassifier.Analyze(plyEvals, startsWhite);
+        moveQualities = q;
+        gameReport = report;
+        OnPropertyChanged(nameof(MoveQualities));
+        OnPropertyChanged(nameof(GameReport));
+    }
 
     // Apply the daemon's state reply (the daemon owns legal moves + history).
     public void ApplyBoardState(ChessBoardState s)
@@ -62,6 +103,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             plyEvals.RemoveRange(s.History.Count, plyEvals.Count - s.History.Count);
         LoadScratchAt(s, viewingPly);
         RefreshMovesText();
+        RefreshOpening();
+        RefreshMoveQualities();
         OnPropertyChanged(nameof(BoardState));
         OnPropertyChanged(nameof(LegalMoves));
         OnPropertyChanged(nameof(LegalSan));
@@ -91,6 +134,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         viewingPly = ply;
         LoadScratchAt(boardState, ply);
         selected = null;
+        RefreshOpening();
         StatusText = ply == boardState.History.Count
             ? "Live position."
             : $"Viewing ply {ply} of {boardState.History.Count} — return to live to move.";
@@ -189,6 +233,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (evals is not null)
             for (var i = 0; i < evals.Count; i++)
                 plyEvals.Add(evals[i]);
+        RefreshMoveQualities();
         OnPropertyChanged(nameof(PlyEvals));
         OnPropertyChanged(nameof(EvalPoints));
     }
@@ -205,6 +250,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (Equals(old, score))
             return;
         plyEvals[ply - 1] = score;
+        RefreshMoveQualities();
         OnPropertyChanged(nameof(PlyEvals));
         OnPropertyChanged(nameof(EvalPoints));
     }

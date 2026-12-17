@@ -86,7 +86,10 @@
                                 <RoundRectangle CornerRadius="8" />
                             </Border.StrokeShape>
                             <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="3">
-                                <Label x:Name="WatchTitleLabel" Text="Live Watch" FontSize="12" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                                <VerticalStackLayout Grid.Row="0" Spacing="1">
+                                    <Label x:Name="WatchTitleLabel" Text="Live Watch" FontSize="12" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="WatchOpeningLabel" IsVisible="False" FontSize="10" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Row="1" Spacing="0">
                                     <Label x:Name="WatchEvalLabel" Text="+0.00" FontSize="20" FontAttributes="Bold" />
                                     <Label x:Name="WatchEngineLabel" Text="Start a tournament to watch live games." FontSize="10" LineBreakMode="TailTruncation" MaxLines="2" />

@@ -27,6 +27,7 @@ public class BoardView : RepaintableCanvasView
 
     public event Action<string>? SquareTapped;
     public event Action<string, string>? MoveDropped;
+    public event Action? RightClicked;
 
     PieceArt? art = new();
     string? pressSquare;
@@ -73,7 +74,8 @@ public class BoardView : RepaintableCanvasView
     {
         if (e.PropertyName is nameof(MainViewModel.State) or nameof(MainViewModel.Theme)
             or nameof(MainViewModel.Flipped) or nameof(MainViewModel.Selected)
-            or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.Arrows))
+            or nameof(MainViewModel.ViewingPly) or nameof(MainViewModel.Arrows)
+            or nameof(MainViewModel.PremoveFrom) or nameof(MainViewModel.PremoveTo))
             Repaint();
     }
 
@@ -98,9 +100,15 @@ public class BoardView : RepaintableCanvasView
         base.OnTouch(e);
         if (ViewModel is null)
             return;
-        if (e.DeviceType == SKTouchDeviceType.Mouse && e.MouseButton != SKMouseButton.Left &&
-            e.ActionType is SKTouchAction.Pressed or SKTouchAction.Released)
+        if (e.DeviceType == SKTouchDeviceType.Mouse && e.MouseButton != SKMouseButton.Left)
+        {
+            if (e.MouseButton == SKMouseButton.Right && e.ActionType == SKTouchAction.Pressed)
+            {
+                e.Handled = true;
+                RightClicked?.Invoke();
+            }
             return;
+        }
         switch (e.ActionType)
         {
             case SKTouchAction.Pressed:
@@ -212,6 +220,8 @@ public class BoardView : RepaintableCanvasView
         var lastFrom = lastUci is { Length: >= 4 } ? GameState.Square(lastUci[..2]) : -1;
         var lastTo = lastUci is { Length: >= 4 } ? GameState.Square(lastUci.Substring(2, 2)) : -1;
         var selected = vm?.Selected is not null ? GameState.Square(vm.Selected) : -1;
+        var premoveFrom = vm?.PremoveFrom is not null ? GameState.Square(vm.PremoveFrom) : -1;
+        var premoveTo = vm?.PremoveTo is not null ? GameState.Square(vm.PremoveTo) : -1;
         var kingInCheck = -1;
         if (vm is not null && vm.InCheck && !vm.IsViewingHistory)
         {
@@ -246,6 +256,11 @@ public class BoardView : RepaintableCanvasView
                 if (idx == selected)
                 {
                     fill.Color = lastMove.WithAlpha(190);
+                    canvas.DrawRect(rect, fill);
+                }
+                if (idx == premoveFrom || idx == premoveTo)
+                {
+                    fill.Color = SKColor.Parse("#3b82f6").WithAlpha(135);
                     canvas.DrawRect(rect, fill);
                 }
                 if (idx == kingInCheck)

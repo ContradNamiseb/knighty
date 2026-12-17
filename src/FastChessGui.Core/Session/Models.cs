@@ -92,7 +92,9 @@ public sealed record EngineInfo(
     }
 }
 
-public sealed record BestMove(string Engine, string Move, bool Ok, bool Infinite);
+public sealed record BestMove(
+    string Engine, string Move, bool Ok, bool Infinite,
+    string? Ponder = null, bool WasPonder = false);
 
 public sealed record EngineOptionInfo(
     string Name, string Type, string Value, string? Min, string? Max, List<string> Vars);
