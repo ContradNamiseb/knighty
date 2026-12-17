@@ -1,3 +1,4 @@
+using FastChessGui.Models;
 using FastChessGui.Session;
 using FastChessGui.Themes;
 using FastChessGui.Uci;
@@ -22,6 +23,9 @@ public static class AppState
 
     public static EngineRegistry Registry { get; } =
         new(EngineRegistry.DefaultPath);
+
+    public static LayoutPreferences Layout { get; } =
+        LayoutPreferences.Load();
 
     public static PendingAnalysisGame? PendingAnalysisGame { get; set; }
 

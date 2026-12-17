@@ -65,6 +65,8 @@ public partial class MainPage : ContentPage
     List<PgnGame> pendingPgnGames = new();
     string? importedWhiteName;
     string? importedBlackName;
+    double rightDockDragStart;
+    double consoleDragStart;
 
     public MainPage()
     {
@@ -98,6 +100,7 @@ public partial class MainPage : ContentPage
         vm.Themes.Changed += (_, _) => ApplyTheme();
         vm.PropertyChanged += (_, e) => SyncLabel(e.PropertyName);
 
+        HookSplitters();
         ApplyTheme();
         SyncAllLabels();
         UpdatePlayerBars();
@@ -117,6 +120,7 @@ public partial class MainPage : ContentPage
             windowHooked = true;
         }
         RefreshEngines();
+        ApplyMainLayout();
         UpdatePlayerBars();
         UpdateClocks();
         if (clockTimer is null)
@@ -459,6 +463,8 @@ public partial class MainPage : ContentPage
         ConsoleDock.BackgroundColor = panel;
         ConsoleDock.Stroke = new SolidColorBrush(border);
         ConsoleLabel.TextColor = text;
+        MainBoardSplitter.ApplyTheme(t);
+        ConsoleSplitter.ApplyTheme(t);
 
         RefreshHistory();
         UpdatePlayerBars();
@@ -1694,10 +1700,84 @@ public partial class MainPage : ContentPage
     void OnConsoleClicked(object? sender, EventArgs e)
     {
         consoleVisible = !consoleVisible;
+        ConsoleSplitter.IsVisible = consoleVisible;
         ConsoleDock.IsVisible = consoleVisible;
+        if (consoleVisible)
+            ApplyConsoleHeight();
         ConsoleButton.Text = consoleVisible ? "Hide console" : "Console";
         if (consoleVisible)
             FlushConsole();
+    }
+
+    void HookSplitters()
+    {
+        MainWorkspaceGrid.SizeChanged += (_, _) => ApplyMainLayout();
+        Root.SizeChanged += (_, _) =>
+        {
+            if (consoleVisible) ApplyConsoleHeight();
+        };
+
+        MainBoardSplitter.DragStarted += () =>
+            rightDockDragStart = RightDock.Width > 0 ? RightDock.Width : RightDock.WidthRequest;
+        MainBoardSplitter.DragDelta += delta =>
+        {
+            var w = MainWorkspaceGrid.Width;
+            if (w <= 0) return;
+            var (size, ratio) = SplitLayout.ApplyDrag(
+                w, rightDockDragStart, delta, invertDelta: true,
+                minTarget: 260, minOther: 260, reserved: 60);
+            AppState.Layout.MainRightDockRatio = ratio;
+            RightDock.WidthRequest = size;
+            Board.Repaint();
+            EvalBar.Repaint();
+            EvalGraph.Repaint();
+        };
+        MainBoardSplitter.DragCompleted += () => AppState.Layout.Save();
+        MainBoardSplitter.ResetRequested += () =>
+        {
+            AppState.Layout.MainRightDockRatio = LayoutPreferences.DefaultMainRightDockRatio;
+            ApplyMainLayout();
+            AppState.Layout.Save();
+        };
+
+        ConsoleSplitter.DragStarted += () =>
+            consoleDragStart = ConsoleDock.HeightRequest > 0 ? ConsoleDock.HeightRequest : LayoutPreferences.DefaultMainConsoleHeight;
+        ConsoleSplitter.DragDelta += delta =>
+        {
+            var h = Root.Height;
+            if (h <= 0) return;
+            var clamped = SplitLayout.ClampFixed(consoleDragStart - delta, 80, 360, h, minOther: 320);
+            AppState.Layout.MainConsoleHeight = clamped;
+            ConsoleDock.HeightRequest = clamped;
+            Board.Repaint();
+            EvalBar.Repaint();
+        };
+        ConsoleSplitter.DragCompleted += () => AppState.Layout.Save();
+        ConsoleSplitter.ResetRequested += () =>
+        {
+            AppState.Layout.MainConsoleHeight = LayoutPreferences.DefaultMainConsoleHeight;
+            ApplyConsoleHeight();
+            AppState.Layout.Save();
+        };
+    }
+
+    void ApplyMainLayout()
+    {
+        var w = MainWorkspaceGrid.Width;
+        if (w <= 0) return;
+        var size = SplitLayout.ResolveSize(w, AppState.Layout.MainRightDockRatio, minTarget: 260, minOther: 260, reserved: 60);
+        if (Math.Abs(RightDock.WidthRequest - size) > 0.5)
+            RightDock.WidthRequest = size;
+    }
+
+    void ApplyConsoleHeight()
+    {
+        var h = Root.Height;
+        var size = h > 0
+            ? SplitLayout.ClampFixed(AppState.Layout.MainConsoleHeight, 80, 360, h, minOther: 320)
+            : AppState.Layout.MainConsoleHeight;
+        if (Math.Abs(ConsoleDock.HeightRequest - size) > 0.5)
+            ConsoleDock.HeightRequest = size;
     }
 
     void OnSoundClicked(object? sender, EventArgs e)

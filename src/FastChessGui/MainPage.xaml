@@ -5,7 +5,7 @@
              x:Class="FastChessGui.MainPage"
              Title="FastChess GUI"
              Shell.NavBarIsVisible="False">
-    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto,Auto" Padding="6,4" RowSpacing="4">
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto,Auto,Auto" Padding="6,4" RowSpacing="4">
         <!-- 2-tier top chrome -->
         <VerticalStackLayout Grid.Row="0" Spacing="4">
             <Grid x:Name="PrimaryBar" ColumnDefinitions="*,Auto" ColumnSpacing="4">
@@ -39,7 +39,7 @@
                 <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Default">
                     <HorizontalStackLayout Spacing="4">
                         <Label x:Name="EngineCaption" Text="Engine" FontSize="11" VerticalOptions="Center" />
-                        <Picker x:Name="EnginePicker" FontSize="11" WidthRequest="110" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnEnginePicked" />
+                        <Picker x:Name="EnginePicker" FontSize="11" WidthRequest="128" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnEnginePicked" />
                         <Label x:Name="MultiPvCaption" Text="MultiPV" FontSize="11" VerticalOptions="Center" />
                         <Picker x:Name="MultiPvPicker" FontSize="11" WidthRequest="60" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnMultiPvChanged" />
                         <Label x:Name="AutoReplyCaption" Text="Auto reply" FontSize="11" VerticalOptions="Center" />
@@ -49,7 +49,7 @@
                         <Button x:Name="EngineMoveButton" Text="Engine move" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="7,0" CornerRadius="15" Clicked="OnEngineMoveClicked" />
                         <Button x:Name="MoveNowButton" Text="Move now" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="7,0" CornerRadius="15" Clicked="OnMoveNowClicked" />
                         <Label x:Name="OpponentCaption" Text="Opponent" FontSize="11" VerticalOptions="Center" />
-                        <Picker x:Name="OpponentPicker" FontSize="11" WidthRequest="102" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnOpponentPicked" />
+                        <Picker x:Name="OpponentPicker" FontSize="11" WidthRequest="118" HeightRequest="32" MinimumHeightRequest="32" SelectedIndexChanged="OnOpponentPicked" />
                         <Button x:Name="WatchButton" Text="Watch" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="7,0" CornerRadius="15" Clicked="OnWatchClicked" />
                         <Label x:Name="ArrowsCaption" Text="Arrows" FontSize="11" VerticalOptions="Center" />
                         <Switch x:Name="ArrowsSwitch" IsToggled="True" VerticalOptions="Center" WidthRequest="46" MinimumWidthRequest="46" Toggled="OnArrowsToggled" />
@@ -58,9 +58,9 @@
             </Border>
         </VerticalStackLayout>
 
-        <!-- Eval bar + board column (player bars) + right dock -->
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,400" ColumnSpacing="8">
-            <controls:EvalBarView x:Name="EvalBar" WidthRequest="44" />
+        <!-- Eval bar + board column (player bars) + Arena splitter + right dock -->
+        <Grid x:Name="MainWorkspaceGrid" Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="0">
+            <controls:EvalBarView x:Name="EvalBar" Grid.Column="0" WidthRequest="44" Margin="0,0,6,0" />
 
             <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="6">
                 <Border x:Name="TopPlayerBar" StrokeThickness="1" Padding="8,4">
@@ -120,7 +120,12 @@
                 </Border>
             </Grid>
 
-            <Border Grid.Column="2" x:Name="RightDock" StrokeThickness="1" Padding="8">
+            <controls:GridSplitterView x:Name="MainBoardSplitter"
+                                       Grid.Column="2"
+                                       Orientation="Vertical"
+                                       SemanticProperties.Description="Resize chessboard and right panel" />
+
+            <Border Grid.Column="3" x:Name="RightDock" WidthRequest="380" StrokeThickness="1" Padding="8">
                 <Border.StrokeShape>
                     <RoundRectangle CornerRadius="10" />
                 </Border.StrokeShape>
@@ -160,18 +165,18 @@
                     </ScrollView>
 
                     <VerticalStackLayout Grid.Row="4" Spacing="4">
-                        <HorizontalStackLayout Spacing="4">
-                            <Button x:Name="TakebackButton" Text="Takeback" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnTakebackClicked" />
-                            <Button x:Name="ResignButton" Text="Resign" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnResignClicked" />
-                            <Button x:Name="OpenPgnButton" Text="Open PGN" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnOpenPgnClicked" />
-                            <Button x:Name="SavePgnButton" Text="Save PGN" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnSavePgnClicked" />
-                        </HorizontalStackLayout>
-                        <HorizontalStackLayout Spacing="4">
-                            <Button x:Name="CopyFenButton" Text="Copy FEN" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnCopyFenClicked" />
-                            <Button x:Name="SetFenButton" Text="Set FEN" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnSetFenClicked" />
-                            <Button x:Name="SetupBoardButton" Text="Board setup" FontSize="11" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnSetupBoardClicked" />
-                        </HorizontalStackLayout>
-                        <Entry x:Name="FenEntry" Placeholder="Paste a FEN to load a position…" FontSize="11"
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="4">
+                            <Button Grid.Column="0" x:Name="TakebackButton" Text="Takeback" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" MinimumWidthRequest="0" Padding="2,0" Clicked="OnTakebackClicked" />
+                            <Button Grid.Column="1" x:Name="ResignButton" Text="Resign" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" MinimumWidthRequest="0" Padding="2,0" Clicked="OnResignClicked" />
+                            <Button Grid.Column="2" x:Name="OpenPgnButton" Text="Open PGN" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" MinimumWidthRequest="0" Padding="2,0" Clicked="OnOpenPgnClicked" />
+                            <Button Grid.Column="3" x:Name="SavePgnButton" Text="Save PGN" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" MinimumWidthRequest="0" Padding="2,0" Clicked="OnSavePgnClicked" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                            <Button Grid.Column="0" x:Name="CopyFenButton" Text="Copy FEN" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" MinimumWidthRequest="0" Padding="2,0" Clicked="OnCopyFenClicked" />
+                            <Button Grid.Column="1" x:Name="SetFenButton" Text="Set FEN" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" MinimumWidthRequest="0" Padding="2,0" Clicked="OnSetFenClicked" />
+                            <Button Grid.Column="2" x:Name="SetupBoardButton" Text="Board setup" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" MinimumWidthRequest="0" Padding="2,0" Clicked="OnSetupBoardClicked" />
+                        </Grid>
+                        <Entry x:Name="FenEntry" Placeholder="Paste a FEN to load a position…" FontSize="11" MinimumWidthRequest="0"
                                IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
                     </VerticalStackLayout>
                 </Grid>
@@ -190,7 +195,12 @@
         </Border>
 
         <!-- Toggleable raw console dock -->
-        <Border Grid.Row="3" x:Name="ConsoleDock" IsVisible="False" HeightRequest="150" StrokeThickness="1" Padding="6">
+        <controls:GridSplitterView Grid.Row="3"
+                                   x:Name="ConsoleSplitter"
+                                   IsVisible="False"
+                                   Orientation="Horizontal"
+                                   SemanticProperties.Description="Resize console dock" />
+        <Border Grid.Row="4" x:Name="ConsoleDock" IsVisible="False" HeightRequest="150" StrokeThickness="1" Padding="6">
             <Border.StrokeShape>
                 <RoundRectangle CornerRadius="8" />
             </Border.StrokeShape>
@@ -200,8 +210,8 @@
         </Border>
 
         <!-- Multi-game PGN picker overlay (shown when a PGN file has >1 game) -->
-        <Grid x:Name="PgnPickerOverlay" IsVisible="False" Grid.Row="0" Grid.RowSpan="4" BackgroundColor="#B0000000" Padding="30">
-            <Border x:Name="PgnPickerCard" StrokeThickness="1" Padding="10" HorizontalOptions="Center" VerticalOptions="Center" WidthRequest="780" MaximumHeightRequest="560">
+        <Grid x:Name="PgnPickerOverlay" IsVisible="False" Grid.Row="0" Grid.RowSpan="5" BackgroundColor="#B0000000" Padding="24">
+            <Border x:Name="PgnPickerCard" StrokeThickness="1" Padding="10" HorizontalOptions="Fill" VerticalOptions="Center" MaximumWidthRequest="780" MaximumHeightRequest="560">
                 <Border.StrokeShape>
                     <RoundRectangle CornerRadius="10" />
                 </Border.StrokeShape>
@@ -216,8 +226,8 @@
         </Grid>
 
         <!-- Board Setup / Position Editor overlay -->
-        <Grid x:Name="BoardSetupOverlay" IsVisible="False" Grid.Row="0" Grid.RowSpan="4" BackgroundColor="#B8000000" Padding="24">
-            <Border x:Name="BoardSetupCard" StrokeThickness="1" Padding="12" HorizontalOptions="Center" VerticalOptions="Center" WidthRequest="760" HeightRequest="500">
+        <Grid x:Name="BoardSetupOverlay" IsVisible="False" Grid.Row="0" Grid.RowSpan="5" BackgroundColor="#B8000000" Padding="20">
+            <Border x:Name="BoardSetupCard" StrokeThickness="1" Padding="12" HorizontalOptions="Fill" VerticalOptions="Fill" MaximumWidthRequest="760" MaximumHeightRequest="500">
                 <Border.StrokeShape>
                     <RoundRectangle CornerRadius="10" />
                 </Border.StrokeShape>

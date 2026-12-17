@@ -45,6 +45,9 @@ public partial class TournamentPage : ContentPage
     int? watchPly;
     StandingsUpdate? latestStandings;
     bool showCrosstable;
+    double controlDragStart;
+    double watchNotationDragStart;
+    double watchGraphDragStart;
 
     public TournamentPage()
     {
@@ -69,8 +72,109 @@ public partial class TournamentPage : ContentPage
             Padding = new Thickness(2, 3),
         };
         GamesList.Children.Add(emptyGamesLabel);
+        HookSplitters();
         ResetWatchView();
         ApplyTheme();
+    }
+
+    void HookSplitters()
+    {
+        TournamentRootGrid.SizeChanged += (_, _) => ApplyTournamentLayout();
+        WatchBodyGrid.SizeChanged += (_, _) => ApplyWatchBodyLayout();
+        WatchCardGrid.SizeChanged += (_, _) => ApplyWatchGraphLayout();
+
+        TournamentPaneSplitter.DragStarted += () =>
+            controlDragStart = ControlCard.Width > 0 ? ControlCard.Width : ControlCard.WidthRequest;
+        TournamentPaneSplitter.DragDelta += delta =>
+        {
+            var w = TournamentRootGrid.Width;
+            if (w <= 0) return;
+            var (size, ratio) = SplitLayout.ApplyDrag(
+                w, controlDragStart, delta, invertDelta: true,
+                minTarget: 268, minOther: 380, reserved: 10);
+            AppState.Layout.TournamentControlRatio = ratio;
+            ControlCard.WidthRequest = size;
+            WatchBoard.Repaint();
+            WatchEvalBar.Repaint();
+            WatchEvalGraph.Repaint();
+        };
+        TournamentPaneSplitter.DragCompleted += () => AppState.Layout.Save();
+        TournamentPaneSplitter.ResetRequested += () =>
+        {
+            AppState.Layout.TournamentControlRatio = LayoutPreferences.DefaultTournamentControlRatio;
+            ApplyTournamentLayout();
+            AppState.Layout.Save();
+        };
+
+        WatchBoardSplitter.DragStarted += () =>
+            watchNotationDragStart = WatchNotationCard.Width > 0 ? WatchNotationCard.Width : WatchNotationCard.WidthRequest;
+        WatchBoardSplitter.DragDelta += delta =>
+        {
+            var w = WatchBodyGrid.Width;
+            if (w <= 0) return;
+            var (size, ratio) = SplitLayout.ApplyDrag(
+                w, watchNotationDragStart, delta, invertDelta: true,
+                minTarget: 145, minOther: 210, reserved: 60);
+            AppState.Layout.TournamentWatchNotationRatio = ratio;
+            WatchNotationCard.WidthRequest = size;
+            WatchBoard.Repaint();
+            WatchEvalBar.Repaint();
+        };
+        WatchBoardSplitter.DragCompleted += () => AppState.Layout.Save();
+        WatchBoardSplitter.ResetRequested += () =>
+        {
+            AppState.Layout.TournamentWatchNotationRatio = LayoutPreferences.DefaultTournamentWatchNotationRatio;
+            ApplyWatchBodyLayout();
+            AppState.Layout.Save();
+        };
+
+        WatchGraphSplitter.DragStarted += () =>
+            watchGraphDragStart = WatchEvalGraph.Height > 0 ? WatchEvalGraph.Height : WatchEvalGraph.HeightRequest;
+        WatchGraphSplitter.DragDelta += delta =>
+        {
+            var h = WatchCardGrid.Height;
+            if (h <= 0) return;
+            var clamped = SplitLayout.ClampFixed(watchGraphDragStart - delta, 44, 220, h, minOther: 240);
+            AppState.Layout.TournamentEvalGraphHeight = clamped;
+            WatchEvalGraph.HeightRequest = clamped;
+            WatchBoard.Repaint();
+            WatchEvalBar.Repaint();
+            WatchEvalGraph.Repaint();
+        };
+        WatchGraphSplitter.DragCompleted += () => AppState.Layout.Save();
+        WatchGraphSplitter.ResetRequested += () =>
+        {
+            AppState.Layout.TournamentEvalGraphHeight = LayoutPreferences.DefaultTournamentEvalGraphHeight;
+            ApplyWatchGraphLayout();
+            AppState.Layout.Save();
+        };
+    }
+
+    void ApplyTournamentLayout()
+    {
+        var w = TournamentRootGrid.Width;
+        if (w <= 0) return;
+        var size = SplitLayout.ResolveSize(w, AppState.Layout.TournamentControlRatio, minTarget: 268, minOther: 380, reserved: 10);
+        if (Math.Abs(ControlCard.WidthRequest - size) > 0.5)
+            ControlCard.WidthRequest = size;
+    }
+
+    void ApplyWatchBodyLayout()
+    {
+        var w = WatchBodyGrid.Width;
+        if (w <= 0) return;
+        var size = SplitLayout.ResolveSize(w, AppState.Layout.TournamentWatchNotationRatio, minTarget: 145, minOther: 210, reserved: 60);
+        if (Math.Abs(WatchNotationCard.WidthRequest - size) > 0.5)
+            WatchNotationCard.WidthRequest = size;
+    }
+
+    void ApplyWatchGraphLayout()
+    {
+        var h = WatchCardGrid.Height;
+        if (h <= 0) return;
+        var size = SplitLayout.ClampFixed(AppState.Layout.TournamentEvalGraphHeight, 44, 220, h, minOther: 240);
+        if (Math.Abs(WatchEvalGraph.HeightRequest - size) > 0.5)
+            WatchEvalGraph.HeightRequest = size;
     }
 
     void OnThemeChanged(object? sender, Theme e) => ApplyTheme();
@@ -107,6 +211,9 @@ public partial class TournamentPage : ContentPage
         }
         registry.Reload();
         EngineList.ItemsSource = registry.Engines.ToList();
+        ApplyTournamentLayout();
+        ApplyWatchBodyLayout();
+        ApplyWatchGraphLayout();
         ApplyTheme();
         WatchBoard.Repaint();
         WatchEvalBar.Repaint();
@@ -216,6 +323,22 @@ public partial class TournamentPage : ContentPage
                 cardBorder.BackgroundColor = panel;
                 cardBorder.Stroke = border;
             }
+            EngineListCard.BackgroundColor = card;
+            EngineListCard.Stroke = border;
+            EngineList.BackgroundColor = Colors.Transparent;
+            foreach (var h in new[] { EnginesHeaderLabel, AdjudicationHeaderLabel, StandingsHeaderLabel, GamesHeaderLabel })
+                h.TextColor = text;
+            foreach (var cap in new[]
+                     {
+                         TypeCaption, RoundsCaption, GamesCaption, TcCaption, ConcCaption,
+                         BookCaption, PgnCaption, ConfigOutCaption, ConfigInCaption,
+                         DrawCaption, DrawCntCaption, DrawCpCaption, ResignCaption, ResignCpCaption,
+                         SprtElo0Caption, SprtElo1Caption, SprtAlphaCaption, SprtBetaCaption,
+                     })
+                cap.TextColor = muted;
+            TournamentPaneSplitter.ApplyTheme(t);
+            WatchBoardSplitter.ApplyTheme(t);
+            WatchGraphSplitter.ApplyTheme(t);
             StartButton.BackgroundColor = accent;
             StartButton.TextColor = accentText;
             StopButton.BackgroundColor = card;

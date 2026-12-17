@@ -1,4 +1,5 @@
 using System.Globalization;
+using FastChessGui.Models;
 using FastChessGui.Session;
 
 namespace FastChessGui;
@@ -17,12 +18,47 @@ public partial class EnginesPage : ContentPage
     List<EngineOptionInfo>? allSchema;
     EngineRecord? selected;
     bool? compliant;
+    double formDragStart;
 
     public EnginesPage()
     {
         InitializeComponent();
         StatusLabel.Text = "Select an engine or add a new one, then Discover & Test.";
+        HookSplitters();
         ApplyTheme();
+    }
+
+    void HookSplitters()
+    {
+        EnginesSplitGrid.SizeChanged += (_, _) => ApplyEnginesLayout();
+        EnginesSplitter.DragStarted += () =>
+            formDragStart = EnginesFormScroll.Height > 0 ? EnginesFormScroll.Height : EnginesFormScroll.HeightRequest;
+        EnginesSplitter.DragDelta += delta =>
+        {
+            var h = EnginesSplitGrid.Height;
+            if (h <= 0) return;
+            var (size, ratio) = SplitLayout.ApplyDrag(
+                h, formDragStart, delta, invertDelta: false,
+                minTarget: 160, minOther: 110, reserved: 10);
+            AppState.Layout.EnginesFormRatio = ratio;
+            EnginesFormScroll.HeightRequest = size;
+        };
+        EnginesSplitter.DragCompleted += () => AppState.Layout.Save();
+        EnginesSplitter.ResetRequested += () =>
+        {
+            AppState.Layout.EnginesFormRatio = LayoutPreferences.DefaultEnginesFormRatio;
+            ApplyEnginesLayout();
+            AppState.Layout.Save();
+        };
+    }
+
+    void ApplyEnginesLayout()
+    {
+        var h = EnginesSplitGrid.Height;
+        if (h <= 0) return;
+        var size = SplitLayout.ResolveSize(h, AppState.Layout.EnginesFormRatio, minTarget: 160, minOther: 110, reserved: 10);
+        if (Math.Abs(EnginesFormScroll.HeightRequest - size) > 0.5)
+            EnginesFormScroll.HeightRequest = size;
     }
 
     protected override void OnAppearing()
@@ -35,6 +71,7 @@ public partial class EnginesPage : ContentPage
         RefreshList();
         if (registry.Engines.Count == 0)
             StatusLabel.Text = "No engines yet. Add lc0.exe or Stockfish, then Discover & Test.";
+        ApplyEnginesLayout();
         ApplyTheme();
     }
 
@@ -94,6 +131,7 @@ public partial class EnginesPage : ContentPage
             ComplianceCard.Stroke = border;
             ComplianceTitle.TextColor = text;
             ComplianceOutputLabel.TextColor = text;
+            EnginesSplitter.ApplyTheme(t);
             RebuildOptionRows();
         }
         catch { }
