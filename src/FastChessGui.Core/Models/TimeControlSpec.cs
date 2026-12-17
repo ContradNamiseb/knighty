@@ -20,7 +20,7 @@ public sealed record TimeControlSpec(
 {
     public static IReadOnlyList<string> Presets { get; } = new[]
     {
-        "5:00+0", "3:00+2", "1:00+0", "10:00+0", "0:30+1", "10+0.1", "movetime=1000", "nodes=400",
+        "5:00+0", "3:00+2", "1:00+0", "10:00+0", "0:30+1", "10+0.1", "movetime=1000", "nodes=400", "nodes=1000", "nodes=10000",
     };
 
     // Human-playable default (5 minutes) while preserving fastchess seconds syntax for bare numbers.
@@ -51,10 +51,9 @@ public sealed record TimeControlSpec(
         }
         if (lower.StartsWith("nodes=", StringComparison.Ordinal))
         {
-            if (!int.TryParse(lower["nodes=".Length..].Trim(), NumberStyles.Integer,
-                    CultureInfo.InvariantCulture, out var n) || n <= 0)
+            if (!FastChessGui.Tournaments.TournamentArgs.TryParseNodeCount(lower["nodes=".Length..], out var n) || n <= 0 || n > int.MaxValue)
                 return false;
-            spec = new TimeControlSpec(raw, TimeControlKind.Nodes, 0, 0, n);
+            spec = new TimeControlSpec(raw, TimeControlKind.Nodes, 0, 0, (int)n);
             return true;
         }
 

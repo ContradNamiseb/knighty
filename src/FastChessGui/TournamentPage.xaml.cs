@@ -45,15 +45,24 @@ public partial class TournamentPage : ContentPage
     int? watchPly;
     StandingsUpdate? latestStandings;
     bool showCrosstable;
+    static readonly string[] LimitModes = { "TC", "Nodes", "Movetime", "Depth" };
+    static readonly HashSet<string> LimitDefaults = new(StringComparer.OrdinalIgnoreCase)
+        { "10+0.1", "1000", "1", "10" };
+
     double controlDragStart;
     double watchNotationDragStart;
     double watchGraphDragStart;
+    bool limitSyncing;
 
     public TournamentPage()
     {
         InitializeComponent();
         TypePicker.ItemsSource = new[] { "roundrobin", "gauntlet" };
         TypePicker.SelectedIndex = 0;
+        limitSyncing = true;
+        LimitModePicker.ItemsSource = LimitModes;
+        LimitModePicker.SelectedIndex = 0;
+        limitSyncing = false;
         BookFormatPicker.ItemsSource = new[] { "epd", "pgn" };
         BookFormatPicker.SelectedIndex = 0;
         StandingsList.ItemsSource = standings;
@@ -236,10 +245,14 @@ public partial class TournamentPage : ContentPage
         StartButton.IsEnabled = true;
         StopButton.IsEnabled = false;
         TypePicker.SelectedIndex = 0;
+        limitSyncing = true;
+        LimitModePicker.SelectedIndex = 0;
+        limitSyncing = false;
         BookFormatPicker.SelectedIndex = 0;
         RoundsEntry.Text = "1";
         GamesEntry.Text = "2";
         TcEntry.Text = "10+0.1";
+        TcEntry.Placeholder = "e.g. 10+0.1, 60+0.6";
         ConcEntry.Text = "1";
         BookEntry.Text = string.Empty;
         PgnEntry.Text = string.Empty;
@@ -313,7 +326,7 @@ public partial class TournamentPage : ContentPage
                 e.TextColor = text;
                 e.PlaceholderColor = muted;
             }
-            foreach (var p in new[] { TypePicker, BookFormatPicker })
+            foreach (var p in new[] { TypePicker, LimitModePicker, BookFormatPicker })
             {
                 p.BackgroundColor = card;
                 p.TextColor = text;
@@ -461,6 +474,31 @@ public partial class TournamentPage : ContentPage
         catch (Exception ex) { StatusLabel.Text = ex.Message; }
     }
 
+    string SelectedLimitModeKey() => (LimitModePicker.SelectedItem as string) switch
+    {
+        "Nodes" => "nodes",
+        "Movetime" => "st",
+        "Depth" => "depth",
+        _ => "tc",
+    };
+
+    void OnLimitModeChanged(object? sender, EventArgs e)
+    {
+        if (limitSyncing) return;
+        var mode = SelectedLimitModeKey();
+        var (defVal, placeholder) = mode switch
+        {
+            "nodes" => ("1000", "nodes/move (e.g. 1000, 10k)"),
+            "st" => ("1", "sec/move (e.g. 0.5, 1)"),
+            "depth" => ("10", "plies (e.g. 8, 12)"),
+            _ => ("10+0.1", "e.g. 10+0.1, 60+0.6"),
+        };
+        TcEntry.Placeholder = placeholder;
+        var cur = (TcEntry.Text ?? string.Empty).Trim();
+        if (cur.Length == 0 || LimitDefaults.Contains(cur))
+            TcEntry.Text = defVal;
+    }
+
     int IntOrDefault(Entry entry, int fallback) => int.TryParse(entry.Text, out var v) ? v : fallback;
     double DoubleOrDefault(Entry entry, double fallback) =>
         double.TryParse(entry.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
@@ -481,11 +519,19 @@ public partial class TournamentPage : ContentPage
             StatusLabel.Text = "fastchess.exe not found (set FASTCHESS_PATH or build the fork).";
             return;
         }
+        var limitMode = SelectedLimitModeKey();
+        var defaultLimit = limitMode switch
+        {
+            "nodes" => "1000",
+            "st" => "1",
+            "depth" => "10",
+            _ => "10+0.1",
+        };
         var options = new TournamentOptions(
             Type: TypePicker.SelectedItem as string ?? "roundrobin",
             Rounds: Math.Max(1, IntOrDefault(RoundsEntry, 1)),
             Games: Math.Max(1, IntOrDefault(GamesEntry, 2)),
-            TimeControl: string.IsNullOrWhiteSpace(TcEntry.Text) ? "10+0.1" : TcEntry.Text.Trim(),
+            TimeControl: string.IsNullOrWhiteSpace(TcEntry.Text) ? defaultLimit : TcEntry.Text.Trim(),
             Concurrency: Math.Max(1, IntOrDefault(ConcEntry, 1)),
             BookPath: string.IsNullOrWhiteSpace(BookEntry.Text) ? null : BookEntry.Text.Trim(),
             BookFormat: BookFormatPicker.SelectedItem as string,
@@ -503,7 +549,8 @@ public partial class TournamentPage : ContentPage
             Beta: DoubleOrDefault(BetaEntry, 0.05),
             PgnOut: string.IsNullOrWhiteSpace(PgnEntry.Text) ? null : PgnEntry.Text.Trim(),
             ConfigFile: resumeConfig,
-            ConfigOut: string.IsNullOrWhiteSpace(ConfigOutEntry.Text) ? null : ConfigOutEntry.Text.Trim());
+            ConfigOut: string.IsNullOrWhiteSpace(ConfigOutEntry.Text) ? null : ConfigOutEntry.Text.Trim(),
+            LimitMode: limitMode);
         string args;
         try
         {

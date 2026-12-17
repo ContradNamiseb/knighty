@@ -145,9 +145,11 @@
                             </CollectionView>
                         </Border>
 
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="Auto,*,Auto,54" ColumnSpacing="6">
                             <Label x:Name="TypeCaption" Text="Type" FontSize="11" VerticalOptions="Center" />
                             <Picker Grid.Column="1" x:Name="TypePicker" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" MinimumWidthRequest="0" />
+                            <Label Grid.Column="2" x:Name="ConcCaption" Text="Conc." FontSize="11" VerticalOptions="Center" />
+                            <Entry Grid.Column="3" x:Name="ConcEntry" Text="1" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="36" />
                         </Grid>
 
                         <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="6" RowDefinitions="Auto,Auto" RowSpacing="5">
@@ -156,10 +158,12 @@
                             <Label Grid.Column="2" x:Name="GamesCaption" Text="Games" FontSize="11" VerticalOptions="Center" />
                             <Entry Grid.Column="3" x:Name="GamesEntry" Text="2" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="36" />
 
-                            <Label Grid.Row="1" x:Name="TcCaption" Text="TC" FontSize="11" VerticalOptions="Center" />
-                            <Entry Grid.Row="1" Grid.Column="1" x:Name="TcEntry" Text="10+0.1" FontSize="11" MinimumWidthRequest="48" />
-                            <Label Grid.Row="1" Grid.Column="2" x:Name="ConcCaption" Text="Conc." FontSize="11" VerticalOptions="Center" />
-                            <Entry Grid.Row="1" Grid.Column="3" x:Name="ConcEntry" Text="1" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="36" />
+                            <Label Grid.Row="1" x:Name="TcCaption" Text="Limit" FontSize="11" VerticalOptions="Center" />
+                            <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                <Picker x:Name="LimitModePicker" WidthRequest="106" MinimumWidthRequest="96" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" SelectedIndexChanged="OnLimitModeChanged" />
+                                <Entry Grid.Column="1" x:Name="TcEntry" Text="10+0.1" Placeholder="e.g. 10+0.1" FontSize="11" MinimumWidthRequest="48"
+                                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                            </Grid>
                         </Grid>
 
                         <VerticalStackLayout Spacing="2">

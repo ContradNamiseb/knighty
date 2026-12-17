@@ -77,6 +77,50 @@ public class TournamentArgsTests
     }
 
     [Fact]
+    public void Build_FixedNodes_Movetime_AndDepthLimits()
+    {
+        var nodesArgs = TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "1000", LimitMode: "nodes"));
+        Assert.Contains("-each nodes=1000 ", nodesArgs);
+        Assert.DoesNotContain("tc=", nodesArgs);
+
+        var shorthandArgs = TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "10k", LimitMode: "nodes"));
+        Assert.Contains("-each nodes=10000 ", shorthandArgs);
+
+        var commaArgs = TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "10,000", LimitMode: "nodes"));
+        Assert.Contains("-each nodes=10000 ", commaArgs);
+
+        var prefixedArgs = TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "nodes=2500", LimitMode: "tc"));
+        Assert.Contains("-each nodes=2500 ", prefixedArgs);
+
+        var stArgs = TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "0.5", LimitMode: "st"));
+        Assert.Contains("-each st=0.5 ", stArgs);
+
+        var depthArgs = TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "12", LimitMode: "depth"));
+        Assert.Contains("-each depth=12 ", depthArgs);
+
+        Assert.Throws<ArgumentException>(() => TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "0", LimitMode: "nodes")));
+        Assert.Throws<ArgumentException>(() => TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "abc", LimitMode: "nodes")));
+        Assert.Throws<ArgumentException>(() => TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "-5", LimitMode: "depth")));
+        Assert.Throws<ArgumentException>(() => TournamentArgs.Build(Engines, new TournamentOptions(TimeControl: "0", LimitMode: "st")));
+    }
+
+    [Fact]
+    public void TryParseNodeCount_SupportsPlainAndShorthand()
+    {
+        Assert.True(TournamentArgs.TryParseNodeCount("1000", out var a));
+        Assert.Equal(1000, a);
+        Assert.True(TournamentArgs.TryParseNodeCount("10k", out var b));
+        Assert.Equal(10_000, b);
+        Assert.True(TournamentArgs.TryParseNodeCount("1.5m", out var c));
+        Assert.Equal(1_500_000, c);
+        Assert.True(TournamentArgs.TryParseNodeCount("25_000", out var d));
+        Assert.Equal(25_000, d);
+        Assert.False(TournamentArgs.TryParseNodeCount("0", out _));
+        Assert.False(TournamentArgs.TryParseNodeCount("-100", out _));
+        Assert.False(TournamentArgs.TryParseNodeCount("10x", out _));
+    }
+
+    [Fact]
     public void Parse_StandingsEvent()
     {
         var ev = FastChessRunner.Parse(
