@@ -10,7 +10,17 @@
 
 > **Note:** Knighty is an independent desktop user interface — not an official `fastchess` project or a rewrite of `fastchess`. All chess rules, legal move validation, SAN/PGN handling, UCI engine process management, clocks, adjudication, and tournament scheduling are executed by `fastchess` underneath.
 
-![Knighty — Neon Lime Theme](images/ui-screenshot.png)
+## Screenshots
+
+| Main Board — Neon Lime | Main Board — Light Cream |
+|:---:|:---:|
+| [![Knighty Main Board — live MultiPV analysis in the Neon Lime theme](images/main-board-neon-lime.png)](images/main-board-neon-lime.png) | [![Knighty Main Board — live MultiPV analysis in the Light Cream theme](images/main-board-light-cream.png)](images/main-board-light-cream.png) |
+| Live MultiPV analysis, PV arrows, eval bar, eval graph, ECO opening badge, clocks, and player telemetry. | The same analysis workflow in the Light Cream theme. |
+
+| Tournament Manager — Neon Lime | Tournament Manager — Light Cream |
+|:---:|:---:|
+| [![Knighty Tournament Manager — live watch, SPRT LLR bar, crosstable, and game list in the Neon Lime theme](images/tournament-manager-neon-lime.png)](images/tournament-manager-neon-lime.png) | [![Knighty Tournament Manager — live watch, SPRT LLR bar, standings, and game list in the Light Cream theme](images/tournament-manager-light-cream.png)](images/tournament-manager-light-cream.png) |
+| Live watch board with SAN replay and telemetry, SPRT LLR bar, crosstable, and clickable games. | Live watch board, SPRT LLR bar, live standings, and active-game switcher. |
 
 ---
 
