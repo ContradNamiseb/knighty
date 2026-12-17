@@ -195,7 +195,7 @@ public partial class MainPage : ContentPage
             ApplyDaemonState(st, isMove: false);
             vm.SetPlyEvals(game.PlyEvals);
             if (playLoaded) await session.EngineNewGameAsync("play");
-            if (analysisOn) await RestartAnalysisAsync();
+            await SyncAnalysisForNewPositionAsync();
             EvalGraph.Repaint();
             vm.SetStatus($"{game.White} vs {game.Black} ({game.Result}) — ready on Main Board.");
         }
@@ -967,6 +967,11 @@ public partial class MainPage : ContentPage
         if (!await EnsureEngineLoadedAsync("analysis", analysis: true)) return;
         // Analyze the currently viewed ply non-destructively (never truncate game history!).
         var targetPly = vm.ViewingPly;
+        if (targetPly == vm.History.Count && vm.GameOver)
+        {
+            vm.SetStatus($"Position is game over ({vm.Result}) — scrub back to analyze an earlier move.");
+            return;
+        }
         try
         {
             analysisOn = true;
@@ -987,7 +992,7 @@ public partial class MainPage : ContentPage
         }
     }
 
-    async Task RestartAnalysisAsync()
+    async Task RestartAnalysisAsync(bool newGame = false)
     {
         if (!analysisOn || session is null || !analysisLoaded) return;
         var gen = Interlocked.Increment(ref analysisRestartGen);
@@ -1000,7 +1005,16 @@ public partial class MainPage : ContentPage
             await session.EngineStopAsync("analysis");
             if (!analysisOn || session is null || gen != Volatile.Read(ref analysisRestartGen))
                 return;
+            if (newGame)
+                await session.EngineNewGameAsync("analysis");
             ResetAnalysisUi();
+            if (targetPly == vm.History.Count && vm.GameOver)
+            {
+                analysisOn = false;
+                AnalyzeButton.Text = "Analyze";
+                ApplyTheme();
+                return;
+            }
             await session.EngineGoAsync("analysis", infinite: true, multiPv: SelectedMultiPv(), ply: targetPly);
             vm.SetStatus(vm.IsViewingHistory
                 ? $"Analyzing ply {targetPly}/{vm.History.Count} (MultiPV {SelectedMultiPv()}) — full game preserved."
@@ -1014,6 +1028,15 @@ public partial class MainPage : ContentPage
         {
             analysisGate.Release();
         }
+    }
+
+    async Task SyncAnalysisForNewPositionAsync()
+    {
+        if (session is null || !sessionReady || !analysisLoaded) return;
+        if (analysisOn)
+            await RestartAnalysisAsync(newGame: true);
+        else
+            try { await session.EngineNewGameAsync("analysis"); } catch { }
     }
 
     async void OnMultiPvChanged(object? sender, EventArgs e)
@@ -1512,7 +1535,7 @@ public partial class MainPage : ContentPage
             ResetAnalysisUi();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
-            if (analysisOn) await RestartAnalysisAsync();
+            await SyncAnalysisForNewPositionAsync();
             vm.SetStatus(playAsChoice == "Random"
                 ? $"New game — Play as Random → {(playerSide == Side.White ? "White" : "Black")}."
                 : "New game.");
@@ -1576,7 +1599,7 @@ public partial class MainPage : ContentPage
             clockRunning = tcSpec.IsClock && !vm.GameOver && !watchOn && vm.History.Count > 0 && whiteMs > 0 && blackMs > 0;
             if (clockRunning) lastClockTickTicks = Stopwatch.GetTimestamp();
             if (playLoaded) await session.EngineNewGameAsync("play");
-            if (analysisOn) await RestartAnalysisAsync();
+            await SyncAnalysisForNewPositionAsync();
             UpdateClocks();
             vm.SetStatus($"Took back {remove} plies.");
         }
@@ -1637,7 +1660,7 @@ public partial class MainPage : ContentPage
             ResetClocksForTc();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
-            if (analysisOn) await RestartAnalysisAsync();
+            await SyncAnalysisForNewPositionAsync();
             vm.SetStatus($"Loaded PGN: {label}");
         }
         catch (Exception ex) { vm.SetStatus($"PGN import failed: {ex.Message}"); }
@@ -1713,10 +1736,22 @@ public partial class MainPage : ContentPage
         vm.SetStatus("FEN copied.");
     }
 
+    static string NormalizeFenInput(string? raw)
+    {
+        var s = (raw ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
+        if (s.Length >= 2 && ((s[0] == '"' && s[^1] == '"') || (s[0] == '\'' && s[^1] == '\'')))
+            s = s[1..^1].Trim();
+        if (s.StartsWith("position fen ", StringComparison.OrdinalIgnoreCase))
+            s = s["position fen ".Length..].Trim();
+        else if (s.StartsWith("fen ", StringComparison.OrdinalIgnoreCase))
+            s = s["fen ".Length..].Trim();
+        return s;
+    }
+
     async void OnSetFenClicked(object? sender, EventArgs e)
     {
         if (session is null || !sessionReady) return;
-        var fen = FenEntry.Text?.Trim();
+        var fen = NormalizeFenInput(FenEntry.Text);
         if (string.IsNullOrEmpty(fen)) { vm.SetStatus("Paste a FEN first."); return; }
         try
         {
@@ -1731,7 +1766,7 @@ public partial class MainPage : ContentPage
             ResetClocksForTc();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
-            if (analysisOn) await RestartAnalysisAsync();
+            await SyncAnalysisForNewPositionAsync();
             vm.SetStatus(st.GameOver
                 ? $"Game over: {st.Result} ({st.Termination})"
                 : "Position set from FEN.");
@@ -2332,7 +2367,7 @@ public partial class MainPage : ContentPage
             ResetClocksForTc();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
-            if (analysisOn) await RestartAnalysisAsync();
+            await SyncAnalysisForNewPositionAsync();
             BoardSetupOverlay.IsVisible = false;
             vm.SetStatus(st.GameOver
                 ? $"Game over: {st.Result} ({st.Termination})"
@@ -2677,7 +2712,7 @@ public partial class MainPage : ContentPage
             ResetClocksForTc();
             ApplyDaemonState(st, isMove: false);
             if (playLoaded) await session.EngineNewGameAsync("play");
-            if (analysisOn) await RestartAnalysisAsync();
+            await SyncAnalysisForNewPositionAsync();
             EngineMatchOverlay.IsVisible = false;
             vm.SetStatus($"Loaded opening: {selectedEvEOpening.Label}");
         }

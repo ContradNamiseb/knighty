@@ -184,7 +184,7 @@
                             <Button Grid.Column="2" x:Name="SetupBoardButton" Text="Board setup" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" MinimumWidthRequest="0" Padding="2,0" Clicked="OnSetupBoardClicked" />
                         </Grid>
                         <Entry x:Name="FenEntry" Placeholder="Paste a FEN to load a position…" FontSize="11" MinimumWidthRequest="0"
-                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" Completed="OnSetFenClicked" />
                     </VerticalStackLayout>
                 </Grid>
             </Border>
