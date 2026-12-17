@@ -18,7 +18,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Run Core unit tests
-        run: dotnet test tests/FastChessGui.Tests/FastChessGui.Tests.csproj -c Release --nologo
+        run: dotnet test tests/Knighty.Tests/Knighty.Tests.csproj -c Release --nologo
 
   build-windows:
     runs-on: windows-latest
@@ -34,4 +34,4 @@ jobs:
         run: dotnet workload install maui-windows
 
       - name: Build Windows MAUI app (Release)
-        run: dotnet build src/FastChessGui/FastChessGui.csproj -c Release -f net10.0-windows10.0.19041.0 -p:WindowsOnly=true --nologo
+        run: dotnet build src/Knighty/Knighty.csproj -c Release -f net10.0-windows10.0.19041.0 -p:WindowsOnly=true --nologo

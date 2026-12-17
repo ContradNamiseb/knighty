@@ -18,10 +18,10 @@ jobs:
   package-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout fastchess-gui
+      - name: Checkout knighty
         uses: actions/checkout@v4
         with:
-          path: fastchess-gui
+          path: knighty
 
       - name: Checkout fastchess fork (feature/gui-integration)
         uses: actions/checkout@v4
@@ -61,17 +61,17 @@ jobs:
       - name: Package portable Windows bundle
         shell: pwsh
         run: |
-          .\fastchess-gui\scripts\package-win.ps1 `
+          .\knighty\scripts\package-win.ps1 `
             -Version "${{ steps.ver.outputs.version }}" `
             -FastChessExe (Resolve-Path fastchess/build-win/fastchess.exe).Path
 
       - name: Upload portable archive artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FastChessGui-win-x64-v${{ steps.ver.outputs.version }}
+          name: Knighty-win-x64-v${{ steps.ver.outputs.version }}
           path: |
-            fastchess-gui/dist/FastChessGui-win-x64-v*.zip
-            fastchess-gui/dist/SHA256SUMS.txt
+            knighty/dist/Knighty-win-x64-v*.zip
+            knighty/dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -80,9 +80,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $zip = (Resolve-Path fastchess-gui/dist/FastChessGui-win-x64-v*.zip).Path
-          $sums = (Resolve-Path fastchess-gui/dist/SHA256SUMS.txt).Path
+          $zip = (Resolve-Path knighty/dist/Knighty-win-x64-v*.zip).Path
+          $sums = (Resolve-Path knighty/dist/SHA256SUMS.txt).Path
           gh release create $tag $zip $sums `
             --repo "${{ github.repository }}" `
-            --title "FastChess GUI $tag" `
+            --title "Knighty $tag" `
             --generate-notes

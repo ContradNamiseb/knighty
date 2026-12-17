@@ -1,0 +1,46 @@
+<?xml version = "1.0" encoding = "UTF-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Knighty"
+             x:Class="Knighty.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
+                <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Dynamic theme tokens (updated by MainPage.ApplyTheme from AppState.Themes.Current). -->
+            <Color x:Key="ThemeBackground">#060612</Color>
+            <Color x:Key="ThemePanel">#0e0e1c</Color>
+            <Color x:Key="ThemeCard">#151528</Color>
+            <Color x:Key="ThemeBorder">#2c2c48</Color>
+            <Color x:Key="ThemeText">#dfe4f0</Color>
+            <Color x:Key="ThemeMuted">#7a86a0</Color>
+            <Color x:Key="ThemeAccent">#a0f070</Color>
+            <Color x:Key="ThemeAccentText">#060612</Color>
+
+            <Style TargetType="Label">
+                <Setter Property="TextColor" Value="{DynamicResource ThemeText}" />
+            </Style>
+            <Style TargetType="Entry">
+                <Setter Property="TextColor" Value="{DynamicResource ThemeText}" />
+                <Setter Property="BackgroundColor" Value="{DynamicResource ThemeCard}" />
+                <Setter Property="PlaceholderColor" Value="{DynamicResource ThemeMuted}" />
+            </Style>
+            <Style TargetType="Picker">
+                <Setter Property="TextColor" Value="{DynamicResource ThemeText}" />
+                <Setter Property="BackgroundColor" Value="{DynamicResource ThemeCard}" />
+            </Style>
+            <Style TargetType="Button">
+                <Setter Property="TextColor" Value="{DynamicResource ThemeText}" />
+                <Setter Property="BackgroundColor" Value="{DynamicResource ThemeCard}" />
+                <Setter Property="MinimumHeightRequest" Value="30" />
+                <Setter Property="CornerRadius" Value="6" />
+            </Style>
+            <Style TargetType="CheckBox">
+                <Setter Property="Color" Value="{DynamicResource ThemeAccent}" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

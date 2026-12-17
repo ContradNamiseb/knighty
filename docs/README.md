@@ -1,15 +1,15 @@
-# FastChess GUI Documentation
+# Knighty Documentation
 
-FastChess GUI is a Windows desktop front end for [fastchess](https://github.com/Disservin/fastchess) with an Arena-style board, engine manager, live tournament viewer, quick Engine vs Engine matches, and analysis tools for studying games move by move.
+Knighty is a Windows desktop front end for [fastchess](https://github.com/Disservin/fastchess) with an Arena-style board, engine manager, live tournament viewer, quick Engine vs Engine matches, and analysis tools for studying games move by move.
 
-> **How it works:** FastChess GUI is the user interface, not a chess engine or a rewrite of `fastchess`. Chess positions, move application and validation, SAN/PGN handling, UCI engine processes, and — for tournaments — clocks, adjudication, opening books, and tournament scheduling are handled by `fastchess` underneath; the GUI also runs the local Main Board play clocks. The GUI talks to `fastchess` over its `--gui` NDJSON interface and its `-events` tournament feed.
+> **How it works:** Knighty is the user interface, not a chess engine or a rewrite of `fastchess`. Chess positions, move application and validation, SAN/PGN handling, UCI engine processes, and — for tournaments — clocks, adjudication, opening books, and tournament scheduling are handled by `fastchess` underneath; the GUI also runs the local Main Board play clocks. The GUI talks to `fastchess` over its `--gui` NDJSON interface and its `-events` tournament feed.
 
 ## Quick start
 
 1. Get a `fastchess.exe` build from the `feature/gui-integration` fork branch (or use the bundled copy in the portable release ZIP).
-2. Start `FastChessGui.exe`.
-   - **Portable ZIP:** extract the ZIP and run `FastChessGui.exe`; the bundled `fastchess.exe` beside it is found automatically with no environment variables.
-   - **Development build:** either place `fastchess.exe` beside `FastChessGui.exe`, set `FASTCHESS_PATH`, or keep the sibling `fastchess/build-win/fastchess.exe` checkout nearby.
+2. Start `Knighty.exe`.
+   - **Portable ZIP:** extract the ZIP and run `Knighty.exe`; the bundled `fastchess.exe` beside it is found automatically with no environment variables.
+   - **Development build:** either place `fastchess.exe` beside `Knighty.exe`, set `FASTCHESS_PATH`, or keep the sibling `fastchess/build-win/fastchess.exe` checkout nearby.
 3. Add at least one UCI engine in **Engines…** (for example Stockfish, or Lc0 with its weights argument) and run **Discover & Test**.
 4. Choose where to start:
    - **Play or study on the Main Board:** play a human-vs-engine game, analyze with MultiPV, annotate the board, or load a PGN.
@@ -33,11 +33,11 @@ The portable Release ZIP is built with `scripts/package-win.ps1`; see the projec
 
 - UI labels are written as they appear in the app, for example **New Game**, **Discover & Test**, or **Stop / Abort**.
 - Replace paths such as `<path-to-lc0>` and `<path-to-weights-file>` with your own local paths. The app never requires a fixed install location.
-- User configuration is stored under `%APPDATA%\FastChessGui\` (`engines.json` for saved engines and `layout.json` for pane/splitter sizes).
+- User configuration is stored under `%APPDATA%\Knighty\` (`engines.json` for saved engines and `layout.json` for pane/splitter sizes).
 - Keyboard shortcuts are shown with Windows key names, for example `Ctrl`, `Shift`, `Alt`, `Esc`, `Enter`, and arrow keys. Shortcuts that would interfere with typing are ignored while a text box or picker has focus.
 
 ## First useful checks
 
 - If **Engines…** says no engine is configured, add one and run **Discover & Test**; a compliant engine can then be selected on the Main Board and in tournaments.
 - If `fastchess.exe` is not found, check the lookup order in [Troubleshooting](troubleshooting.md) or set `FASTCHESS_PATH`.
-- If the window or splitter arrangement becomes awkward, see [Layout storage and reset](interface-and-shortcuts.md#layout-storage-and-reset) or delete `%APPDATA%\FastChessGui\layout.json`.
+- If the window or splitter arrangement becomes awkward, see [Layout storage and reset](interface-and-shortcuts.md#layout-storage-and-reset) or delete `%APPDATA%\Knighty\layout.json`.

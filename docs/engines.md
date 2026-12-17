@@ -2,7 +2,7 @@
 
 The **Engines…** page is the Engine Manager. It keeps the list of UCI engines you have configured, discovers each engine's options through `fastchess --gui`, persists your edited options, and runs compliance checks.
 
-All engine execution itself is done by `fastchess`; FastChess GUI stores only the engine definitions and uses `fastchess --gui` requests (`engine_load`, `engine_newgame`, `engine_go`, `engine_stop`, etc.) to run engines.
+All engine execution itself is done by `fastchess`; Knighty stores only the engine definitions and uses `fastchess --gui` requests (`engine_load`, `engine_newgame`, `engine_go`, `engine_stop`, etc.) to run engines.
 
 ## Opening the Engine Manager
 
@@ -30,7 +30,7 @@ Click **Save engine**:
 - **Name** and **Executable** are required. Missing fields show `Name and path are required.`
 - Spin options are validated and clamped to their advertised `min..max` range before saving.
 - Only options that differ from the engine's discovered defaults are stored for that engine (`N modified option(s)` in the confirmation).
-- Saved engines are written immediately to `%APPDATA%\FastChessGui\engines.json`.
+- Saved engines are written immediately to `%APPDATA%\Knighty\engines.json`.
 
 Selecting an engine and clicking **Delete selected** removes it from the saved list and deletes the entry from `engines.json`; the editor resets to a blank raw-options form and shows `Deleted '<name>'.`
 
@@ -96,7 +96,7 @@ If `fastchess.exe` cannot be found, the status line shows `fastchess.exe not fou
 
 ## Automatic telemetry options
 
-Player bars can show engine search telemetry when the engine advertises it. FastChess GUI enables the standard UCI telemetry options automatically on engines that offer them:
+Player bars can show engine search telemetry when the engine advertises it. Knighty enables the standard UCI telemetry options automatically on engines that offer them:
 
 - `UCI_ShowWDL` — win/draw/loss probabilities
 - `UCI_ShowEPS` — evaluations per second
@@ -114,7 +114,7 @@ Engines that do not advertise these options simply do not report those fields; t
 Engine definitions are stored as a JSON array in:
 
 ```text
-%APPDATA%\FastChessGui\engines.json
+%APPDATA%\Knighty\engines.json
 ```
 
 Each entry uses these fields:

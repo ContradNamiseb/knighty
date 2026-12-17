@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:Knighty.Controls"
+             x:Class="Knighty.EnginesPage"
+             Title="Engine Manager"
+             Shell.NavBarIsVisible="False">
+    <Grid>
+    <Grid RowDefinitions="Auto,*" Padding="10,8" RowSpacing="6">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <Button x:Name="BackButton" Text="← Back" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnBackClicked" />
+            <Label Grid.Column="1" x:Name="HeaderLabel" Text="Engine Manager" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
+        </Grid>
+
+        <Grid x:Name="EnginesSplitGrid" Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="0">
+            <ScrollView x:Name="EnginesFormScroll" Grid.Row="0" HeightRequest="340">
+            <Border x:Name="FormCard" StrokeThickness="1" Padding="8">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="8" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="5">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Label Text="Name" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="NameEntry" Grid.Column="1" Placeholder="Name (e.g. Lc0)" FontSize="12" MinimumWidthRequest="0" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                        <Label Text="Executable" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="PathEntry" Grid.Column="1" Placeholder="Engine executable path" FontSize="12" MinimumWidthRequest="0"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                        <Button x:Name="BrowsePathButton" Grid.Column="2" Text="Browse…" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" Clicked="OnBrowsePath" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Label Text="Arguments" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="ArgsEntry" Grid.Column="1" Placeholder="Arguments (e.g. --weights=C:/nets/net.pb.gz)" FontSize="12" MinimumWidthRequest="0"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                        <Label Text="Work dir" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="DirEntry" Grid.Column="1" Placeholder="Working directory (optional)" FontSize="12" MinimumWidthRequest="0"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                        <Button x:Name="BrowseDirButton" Grid.Column="2" Text="Browse…" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" Clicked="OnBrowseDir" />
+                    </Grid>
+
+                    <!-- Raw fallback when no option schema has been discovered yet -->
+                    <Grid x:Name="RawOptionsRow" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Label Text="Options" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="OptionsEntry" Grid.Column="1" Placeholder="UCI options raw fallback (Name=Value; Name2=Value2)" FontSize="12" MinimumWidthRequest="0"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    </Grid>
+
+                    <!-- Typed UCI option editor (populated from Discover &amp; Test schema) -->
+                    <Grid x:Name="SchemaTools" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="False">
+                        <Label Text="Options" FontSize="11" WidthRequest="68" VerticalOptions="Center" />
+                        <Entry x:Name="OptionFilterEntry" Grid.Column="1" Placeholder="Filter UCI options…" FontSize="12" MinimumWidthRequest="0" TextChanged="OnOptionFilterChanged"
+                               IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                        <Button x:Name="ResetOptionsButton" Grid.Column="2" Text="Reset defaults" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="8,0" Clicked="OnResetOptions" />
+                    </Grid>
+                    <Border x:Name="SchemaBorder" IsVisible="False" StrokeThickness="1" Padding="6">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="6" />
+                        </Border.StrokeShape>
+                        <ScrollView MaximumHeightRequest="240">
+                            <VerticalStackLayout x:Name="OptionsPanel" Spacing="3" Padding="0,0,14,0" />
+                        </ScrollView>
+                    </Border>
+
+                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Default">
+                        <HorizontalStackLayout Spacing="6">
+                            <Button x:Name="SaveButton" Text="Save engine" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnSave" />
+                            <Button x:Name="TestButton" Text="Discover &amp; Test" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnTest" />
+                            <Button x:Name="ComplianceButton" Text="Full compliance" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnRunCompliance" />
+                            <Button x:Name="DeleteButton" Text="Delete selected" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnDelete" />
+                        </HorizontalStackLayout>
+                    </ScrollView>
+                    <Label x:Name="StatusLabel" FontSize="11" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+            </Border>
+            </ScrollView>
+
+            <controls:GridSplitterView x:Name="EnginesSplitter"
+                                       Grid.Row="1"
+                                       Orientation="Horizontal"
+                                       SemanticProperties.Description="Resize engine settings and saved engines list" />
+
+            <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="4">
+                <Label x:Name="SavedLabel" Text="Saved engines" FontSize="12" FontAttributes="Bold" />
+                <Border Grid.Row="1" x:Name="ListCard" StrokeThickness="1" Padding="4">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="8" />
+                    </Border.StrokeShape>
+                    <CollectionView x:Name="EngineList" SelectionMode="Single" SelectionChanged="OnEngineSelected">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <VerticalStackLayout Padding="14,4,6,4">
+                                    <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="13" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding Path}" FontSize="11" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+
+    <!-- Full compliance output overlay (fastchess compliance check) -->
+    <Grid x:Name="ComplianceOverlay" IsVisible="False" BackgroundColor="#B0000000" Padding="24">
+        <Border x:Name="ComplianceCard" StrokeThickness="1" Padding="10" HorizontalOptions="Fill" VerticalOptions="Center" MaximumWidthRequest="820" MaximumHeightRequest="620">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="10" />
+            </Border.StrokeShape>
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                <Label x:Name="ComplianceTitle" FontSize="15" FontAttributes="Bold" />
+                <ScrollView Grid.Row="1">
+                    <Label x:Name="ComplianceOutputLabel" FontFamily="Consolas" FontSize="11" LineBreakMode="WordWrap" />
+                </ScrollView>
+                <Button Grid.Row="2" x:Name="ComplianceCloseButton" Text="Close" FontSize="12" HeightRequest="30" MinimumHeightRequest="30" Padding="14,0" HorizontalOptions="End" Clicked="OnCloseCompliance" />
+            </Grid>
+        </Border>
+    </Grid>
+    </Grid>
+</ContentPage>

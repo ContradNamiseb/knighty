@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:Knighty.Controls"
+             x:Class="Knighty.TournamentPage"
+             Title="Tournament Manager"
+             Shell.NavBarIsVisible="False">
+    <Grid RowDefinitions="*,Auto" Padding="6,4" RowSpacing="4">
+        <Grid x:Name="TournamentRootGrid" Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="0">
+            <!-- Left pane: live watch board, player bars, eval bar and SAN notation -->
+            <Border x:Name="WatchCard" Grid.Column="0" StrokeThickness="1" Padding="8">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="10" />
+                </Border.StrokeShape>
+                <Grid x:Name="WatchCardGrid" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="2">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6" Margin="0,0,0,2">
+                        <Button x:Name="BackButton" Text="← Back" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnBackClicked" />
+                        <Label Grid.Column="1" x:Name="HeaderLabel" Text="Tournament Manager" FontSize="16" FontAttributes="Bold" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                        <Button Grid.Column="2" x:Name="OpenAnalysisButton" Text="Open in Analysis" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" IsEnabled="False" Clicked="OnOpenInAnalysisClicked" />
+                        <Button Grid.Column="3" x:Name="FlipWatchButton" Text="Flip" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" Padding="10,0" Clicked="OnFlipWatchClicked" />
+                    </Grid>
+
+                    <Grid x:Name="WatchBodyGrid" Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="0">
+                        <controls:EvalBarView x:Name="WatchEvalBar" Grid.Column="0" WidthRequest="44" Margin="0,0,6,0" />
+
+                        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                            <Border x:Name="TopWatchBar" StrokeThickness="1" Padding="8,4">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="8" />
+                                </Border.StrokeShape>
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                                    <Border x:Name="TopWatchColorBadge" StrokeThickness="1" Padding="6,2" VerticalOptions="Center">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="6" />
+                                        </Border.StrokeShape>
+                                        <Label x:Name="TopWatchColorLabel" Text="♚" FontSize="14" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
+                                        <Label x:Name="TopWatchNameLabel" FontAttributes="Bold" FontSize="13" Text="Black" LineBreakMode="TailTruncation" MaxLines="1" />
+                                        <Label x:Name="TopWatchCapturedLabel" FontSize="13" TextColor="Transparent" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="2" x:Name="TopWatchStatsLabel" FontFamily="Consolas" FontSize="12" FontAttributes="Bold"
+                                           HorizontalTextAlignment="End" VerticalOptions="Center"
+                                           LineBreakMode="TailTruncation" MaxLines="2" Margin="4,0" />
+                                    <HorizontalStackLayout Grid.Column="3" Spacing="8" VerticalOptions="Center">
+                                        <Label x:Name="TopWatchAdvLabel" FontAttributes="Bold" FontSize="12" VerticalOptions="Center" />
+                                        <Border x:Name="TopWatchClockCard" StrokeThickness="2" Padding="8,2">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="6" />
+                                            </Border.StrokeShape>
+                                            <Label x:Name="TopWatchClockLabel" FontFamily="Consolas" FontSize="16" Text="--:--" />
+                                        </Border>
+                                    </HorizontalStackLayout>
+                                </Grid>
+                            </Border>
+
+                            <controls:BoardView x:Name="WatchBoard" Grid.Row="1" />
+
+                            <Border x:Name="BottomWatchBar" Grid.Row="2" StrokeThickness="1" Padding="8,4">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="8" />
+                                </Border.StrokeShape>
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                                    <Border x:Name="BottomWatchColorBadge" StrokeThickness="1" Padding="6,2" VerticalOptions="Center">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="6" />
+                                        </Border.StrokeShape>
+                                        <Label x:Name="BottomWatchColorLabel" Text="♔" FontSize="14" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
+                                        <Label x:Name="BottomWatchNameLabel" FontAttributes="Bold" FontSize="13" Text="White" LineBreakMode="TailTruncation" MaxLines="1" />
+                                        <Label x:Name="BottomWatchCapturedLabel" FontSize="13" TextColor="Transparent" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="2" x:Name="BottomWatchStatsLabel" FontFamily="Consolas" FontSize="12" FontAttributes="Bold"
+                                           HorizontalTextAlignment="End" VerticalOptions="Center"
+                                           LineBreakMode="TailTruncation" MaxLines="2" Margin="4,0" />
+                                    <HorizontalStackLayout Grid.Column="3" Spacing="8" VerticalOptions="Center">
+                                        <Label x:Name="BottomWatchAdvLabel" FontAttributes="Bold" FontSize="12" VerticalOptions="Center" />
+                                        <Border x:Name="BottomWatchClockCard" StrokeThickness="2" Padding="8,2">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="6" />
+                                            </Border.StrokeShape>
+                                            <Label x:Name="BottomWatchClockLabel" FontFamily="Consolas" FontSize="16" Text="--:--" />
+                                        </Border>
+                                    </HorizontalStackLayout>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <controls:GridSplitterView x:Name="WatchBoardSplitter"
+                                                   Grid.Column="2"
+                                                   Orientation="Vertical"
+                                                   SemanticProperties.Description="Resize live watch board and notation" />
+
+                        <Border Grid.Column="3" x:Name="WatchNotationCard" WidthRequest="220" StrokeThickness="1" Padding="6">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="3">
+                                <VerticalStackLayout Grid.Row="0" Spacing="1">
+                                    <Label x:Name="WatchTitleLabel" Text="Live Watch" FontSize="12" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="WatchOpeningLabel" IsVisible="False" FontSize="10" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Row="1" Spacing="0">
+                                    <Label x:Name="WatchEvalLabel" Text="+0.00" FontSize="20" FontAttributes="Bold" />
+                                    <Label x:Name="WatchEngineLabel" Text="Start a tournament to watch live games." FontSize="10" LineBreakMode="TailTruncation" MaxLines="2" />
+                                </VerticalStackLayout>
+                                <ScrollView Grid.Row="2" x:Name="WatchNotationScroll">
+                                    <VerticalStackLayout x:Name="WatchNotationRows" Spacing="1" />
+                                </ScrollView>
+                                <Label Grid.Row="3" x:Name="WatchFooterLabel" Text="SAN from fastchess -events · PV arrow live" FontSize="10" LineBreakMode="TailTruncation" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <controls:GridSplitterView x:Name="WatchGraphSplitter"
+                                               Grid.Row="2"
+                                               Orientation="Horizontal"
+                                               SemanticProperties.Description="Resize tournament evaluation graph" />
+
+                    <controls:EvalGraphView x:Name="WatchEvalGraph" Grid.Row="3" HeightRequest="68" />
+                </Grid>
+            </Border>
+
+            <controls:GridSplitterView x:Name="TournamentPaneSplitter"
+                                       Grid.Column="1"
+                                       Orientation="Vertical"
+                                       SemanticProperties.Description="Resize tournament watch board and settings panel" />
+
+            <!-- Right pane: controls, save/resume config, standings and clickable games -->
+            <Border Grid.Column="2" x:Name="ControlCard" WidthRequest="380" StrokeThickness="1" Padding="8">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="10" />
+                </Border.StrokeShape>
+                <ScrollView>
+                    <VerticalStackLayout Spacing="6" Padding="0,0,12,0">
+                        <Label x:Name="EnginesHeaderLabel" Text="Engines (select 2 or more)" FontSize="12" FontAttributes="Bold" />
+                        <Border x:Name="EngineListCard" StrokeThickness="1" Padding="2">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <CollectionView x:Name="EngineList" HeightRequest="96" SelectionMode="Multiple">
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Padding="36,5,8,5" MinimumHeightRequest="30">
+                                            <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="12"
+                                                   LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+                        </Border>
+
+                        <Grid ColumnDefinitions="Auto,*,Auto,54" ColumnSpacing="6">
+                            <Label x:Name="TypeCaption" Text="Type" FontSize="11" VerticalOptions="Center" />
+                            <Picker Grid.Column="1" x:Name="TypePicker" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" MinimumWidthRequest="0" />
+                            <Label Grid.Column="2" x:Name="ConcCaption" Text="Conc." FontSize="11" VerticalOptions="Center" />
+                            <Entry Grid.Column="3" x:Name="ConcEntry" Text="1" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="36" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="6" RowDefinitions="Auto,Auto" RowSpacing="5">
+                            <Label x:Name="RoundsCaption" Text="Rounds" FontSize="11" VerticalOptions="Center" />
+                            <Entry Grid.Column="1" x:Name="RoundsEntry" Text="1" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="36" />
+                            <Label Grid.Column="2" x:Name="GamesCaption" Text="Games" FontSize="11" VerticalOptions="Center" />
+                            <Entry Grid.Column="3" x:Name="GamesEntry" Text="2" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="36" />
+
+                            <Label Grid.Row="1" x:Name="TcCaption" Text="Limit" FontSize="11" VerticalOptions="Center" />
+                            <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                <Picker x:Name="LimitModePicker" WidthRequest="106" MinimumWidthRequest="96" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" SelectedIndexChanged="OnLimitModeChanged" />
+                                <Entry Grid.Column="1" x:Name="TcEntry" Text="10+0.1" Placeholder="e.g. 10+0.1" FontSize="11" MinimumWidthRequest="48"
+                                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                            </Grid>
+                        </Grid>
+
+                        <VerticalStackLayout Spacing="2">
+                            <Label x:Name="BookCaption" Text="Opening book" FontSize="11" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                                <Entry x:Name="BookEntry" Placeholder="EPD/PGN path (optional)" FontSize="11" MinimumWidthRequest="40"
+                                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                                <Button Grid.Column="1" x:Name="BookButton" Text="Browse…" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnBrowseBook" />
+                                <Picker Grid.Column="2" x:Name="BookFormatPicker" WidthRequest="76" MinimumWidthRequest="74" FontSize="11" HeightRequest="30" MinimumHeightRequest="30" />
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="2">
+                            <Label x:Name="PgnCaption" Text="PGN output" FontSize="11" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                <Entry x:Name="PgnEntry" Placeholder="PGN output path (optional)" FontSize="11" MinimumWidthRequest="40"
+                                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                                <Button Grid.Column="1" x:Name="PgnButton" Text="Browse…" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnBrowsePgn" />
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="2">
+                            <Label x:Name="ConfigOutCaption" Text="Save config" FontSize="11" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                <Entry x:Name="ConfigOutEntry" Placeholder="Config output path (optional)" FontSize="11" MinimumWidthRequest="40"
+                                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                                <Button Grid.Column="1" x:Name="ConfigOutButton" Text="Browse…" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnBrowseConfigOut" />
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="2">
+                            <Label x:Name="ConfigInCaption" Text="Resume config" FontSize="11" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                <Entry x:Name="ConfigEntry" Placeholder="Saved config file path (optional)" FontSize="11" MinimumWidthRequest="40"
+                                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                                <Button Grid.Column="1" x:Name="ConfigInButton" Text="Browse…" FontSize="10" HeightRequest="28" MinimumHeightRequest="28" Padding="8,0" Clicked="OnBrowseConfigIn" />
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <Label x:Name="AdjudicationHeaderLabel" Text="Adjudication" FontSize="12" FontAttributes="Bold" Margin="0,2,0,0" />
+                        <VerticalStackLayout Spacing="4">
+                            <Grid ColumnDefinitions="32,Auto,*,Auto,*,Auto,*" ColumnSpacing="4">
+                                <CheckBox x:Name="DrawCheck" WidthRequest="32" MinimumWidthRequest="32" VerticalOptions="Center" />
+                                <Label Grid.Column="1" x:Name="DrawCaption" Text="Draw" FontSize="11" VerticalOptions="Center" />
+                                <Entry Grid.Column="2" x:Name="DrawMoveEntry" Text="40" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="32" />
+                                <Label Grid.Column="3" x:Name="DrawCntCaption" Text="cnt" FontSize="11" VerticalOptions="Center" />
+                                <Entry Grid.Column="4" x:Name="DrawCountEntry" Text="8" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="32" />
+                                <Label Grid.Column="5" x:Name="DrawCpCaption" Text="cp" FontSize="11" VerticalOptions="Center" />
+                                <Entry Grid.Column="6" x:Name="DrawScoreEntry" Text="10" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="32" />
+                            </Grid>
+                            <Grid ColumnDefinitions="32,Auto,*,Auto,*" ColumnSpacing="4">
+                                <CheckBox x:Name="ResignCheck" WidthRequest="32" MinimumWidthRequest="32" VerticalOptions="Center" />
+                                <Label Grid.Column="1" x:Name="ResignCaption" Text="Resign cnt" FontSize="11" VerticalOptions="Center" />
+                                <Entry Grid.Column="2" x:Name="ResignCountEntry" Text="3" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="32" />
+                                <Label Grid.Column="3" x:Name="ResignCpCaption" Text="cp" FontSize="11" VerticalOptions="Center" />
+                                <Entry Grid.Column="4" x:Name="ResignScoreEntry" Text="600" Keyboard="Numeric" FontSize="11" MinimumWidthRequest="38" />
+                            </Grid>
+                            <Grid ColumnDefinitions="32,*" ColumnSpacing="4">
+                                <CheckBox x:Name="SprtCheck" WidthRequest="32" MinimumWidthRequest="32" VerticalOptions="Center" />
+                                <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="4" RowSpacing="3">
+                                    <Label x:Name="SprtElo0Caption" Text="SPRT elo0" FontSize="11" VerticalOptions="Center" />
+                                    <Entry Grid.Column="1" x:Name="Elo0Entry" Text="0" FontSize="11" MinimumWidthRequest="34" />
+                                    <Label Grid.Column="2" x:Name="SprtElo1Caption" Text="elo1" FontSize="11" VerticalOptions="Center" />
+                                    <Entry Grid.Column="3" x:Name="Elo1Entry" Text="5" FontSize="11" MinimumWidthRequest="34" />
+
+                                    <Label Grid.Row="1" x:Name="SprtAlphaCaption" Text="alpha" FontSize="11" VerticalOptions="Center" />
+                                    <Entry Grid.Row="1" Grid.Column="1" x:Name="AlphaEntry" Text="0.05" FontSize="11" MinimumWidthRequest="38" />
+                                    <Label Grid.Row="1" Grid.Column="2" x:Name="SprtBetaCaption" Text="beta" FontSize="11" VerticalOptions="Center" />
+                                    <Entry Grid.Row="1" Grid.Column="3" x:Name="BetaEntry" Text="0.05" FontSize="11" MinimumWidthRequest="38" />
+                                </Grid>
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6" Margin="0,2,0,0">
+                            <Button x:Name="StartButton" Text="Start tournament" FontSize="12" HeightRequest="32" MinimumHeightRequest="32" MinimumWidthRequest="0" Padding="8,0" CornerRadius="16" Clicked="OnStart" />
+                            <Button Grid.Column="1" x:Name="StopButton" Text="Stop / Abort" FontSize="12" HeightRequest="32" MinimumHeightRequest="32" MinimumWidthRequest="0" Padding="8,0" CornerRadius="16" IsEnabled="False" Clicked="OnStop" />
+                        </Grid>
+                        <Label x:Name="StatusLabel" FontSize="11" LineBreakMode="WordWrap" />
+
+                        <controls:SprtBarView x:Name="SprtBar" IsVisible="False" HeightRequest="46" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label x:Name="StandingsHeaderLabel" Text="Standings" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="3">
+                                <Button x:Name="StandingsToggleButton" Text="Standings" FontSize="10" HeightRequest="26" MinimumHeightRequest="26" Padding="8,0" CornerRadius="13" Clicked="OnShowStandingsClicked" />
+                                <Button x:Name="CrosstableToggleButton" Text="Crosstable" FontSize="10" HeightRequest="26" MinimumHeightRequest="26" Padding="8,0" CornerRadius="13" Clicked="OnShowCrosstableClicked" />
+                            </HorizontalStackLayout>
+                        </Grid>
+                        <CollectionView x:Name="StandingsList" HeightRequest="92">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <Label Text="{Binding .}" FontFamily="Consolas" FontSize="11" Padding="4,1" />
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                        <ScrollView x:Name="CrosstableScroll" Orientation="Horizontal" IsVisible="False" HeightRequest="110">
+                            <VerticalStackLayout x:Name="CrosstableHost" Spacing="2" />
+                        </ScrollView>
+
+                        <Label x:Name="GamesHeaderLabel" Text="Games (click to watch live)" FontSize="12" FontAttributes="Bold" />
+                        <VerticalStackLayout x:Name="GamesList" Spacing="2" />
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="1" x:Name="FooterBar" StrokeThickness="1" Padding="8,3">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="6" />
+            </Border.StrokeShape>
+            <Label x:Name="FooterLabel" FontSize="11" LineBreakMode="TailTruncation"
+                   Text="fastchess -events (schema 1): live board with SAN, PV arrows, clocks, material and standings." />
+        </Border>
+    </Grid>
+</ContentPage>

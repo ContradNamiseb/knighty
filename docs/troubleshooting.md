@@ -1,8 +1,8 @@
 # Troubleshooting and Integration
 
-FastChess GUI is a desktop front end for `fastchess`: chess positions, move application and validation, SAN/PGN handling, UCI engine processes, and — for tournaments — clocks, adjudication, opening books, and scheduling all run inside `fastchess`. The desktop shell renders boards/docks and runs the local Main Board play clocks. This page explains how the pieces fit together and how to resolve the most common setup problems.
+Knighty is a desktop front end for `fastchess`: chess positions, move application and validation, SAN/PGN handling, UCI engine processes, and — for tournaments — clocks, adjudication, opening books, and scheduling all run inside `fastchess`. The desktop shell renders boards/docks and runs the local Main Board play clocks. This page explains how the pieces fit together and how to resolve the most common setup problems.
 
-## How FastChess GUI talks to fastchess
+## How Knighty talks to fastchess
 
 The app uses a single `fastchess.exe` binary (from the `feature/gui-integration` fork branch) in two modes:
 
@@ -20,7 +20,7 @@ The app uses a single `fastchess.exe` binary (from the `feature/gui-integration`
 `FastChessLocator` tests candidates in this order and uses the first existing file:
 
 1. `FASTCHESS_PATH` environment variable (if set; surrounding quotes are ignored).
-2. `fastchess.exe` next to `FastChessGui.exe` (the app folder — this is how the portable ZIP works).
+2. `fastchess.exe` next to `Knighty.exe` (the app folder — this is how the portable ZIP works).
 3. `fastchess\fastchess.exe` inside the app folder.
 4. `fastchess.exe` in the current working directory.
 5. Walking up from the app folder (up to 8 parent levels): `<dir>\fastchess\build-win\fastchess.exe`, then `<dir>\fastchess\fastchess.exe` — useful when running from a source checkout beside the `fastchess` repo.
@@ -33,12 +33,12 @@ If no candidate exists:
 
 Fixes:
 
-- Use the portable ZIP, or copy `fastchess.exe` beside `FastChessGui.exe`.
+- Use the portable ZIP, or copy `fastchess.exe` beside `Knighty.exe`.
 - Or set the environment variable for the session before launching:
 
 ```powershell
 $env:FASTCHESS_PATH = "<path-to-fastchess>\build-win\fastchess.exe"
-.\FastChessGui.exe
+.\Knighty.exe
 ```
 
 - Restart the app after changing `FASTCHESS_PATH`; it is read when the interactive session starts.
@@ -83,7 +83,7 @@ The player bars show whatever search telemetry the engine actually reports:
 - **WDL w/d/l**, **eps**, and **M MovesLeft** appear only when the engine emits those UCI info fields.
 - **nps** appears when reported; if a bar has only nodes information and no other segments, it shows `N nodes`.
 
-FastChess GUI enables the standard telemetry options automatically on engines that advertise them:
+Knighty enables the standard telemetry options automatically on engines that advertise them:
 
 - `UCI_ShowWDL`
 - `UCI_ShowEPS`
@@ -101,15 +101,15 @@ If fields are still missing:
 ## Reset layout, themes, and window state
 
 - **Splitter handles:** drag any visible splitter line to resize panes. **Double-click** a splitter handle to reset that splitter to its default size (on non-Windows builds, double-tap). There is no single global "reset all layout" button.
-- **Persistent layout:** sizes are saved to `%APPDATA%\FastChessGui\layout.json` and restored on launch. The file stores ratios/heights for the Main Board right dock and console, and the Tournament Manager panes/graph plus Engine Manager splitter. Defaults include right dock ratio `0.30`, console height `150`, tournament control ratio `0.34`, watch notation ratio `0.26`, watch eval graph height `68`, and engines form ratio `0.62`.
-- **Hard reset:** close the app, delete (or rename) `%APPDATA%\FastChessGui\layout.json`, and restart. Missing or corrupt layout files fall back to defaults automatically. Values in the file are clamped to safe minimums/maximums on load; out-of-range values are corrected.
+- **Persistent layout:** sizes are saved to `%APPDATA%\Knighty\layout.json` and restored on launch. The file stores ratios/heights for the Main Board right dock and console, and the Tournament Manager panes/graph plus Engine Manager splitter. Defaults include right dock ratio `0.30`, console height `150`, tournament control ratio `0.34`, watch notation ratio `0.26`, watch eval graph height `68`, and engines form ratio `0.62`.
+- **Hard reset:** close the app, delete (or rename) `%APPDATA%\Knighty\layout.json`, and restart. Missing or corrupt layout files fall back to defaults automatically. Values in the file are clamped to safe minimums/maximums on load; out-of-range values are corrected.
 - **Themes:** choose one of the six themes from the **Theme** picker on the Main Board; the selection applies across Main Board, Tournament Manager, Engine Manager, dialogs, and overlays. Theme choice is not stored in `layout.json`; see [Interface and Shortcuts](interface-and-shortcuts.md) for theme names and appearance details.
 - **Sound:** **Sound: On / Sound: Off** toggles generated move/capture/check/game-end tones. Muted skips playback; the generated WAVs live in the app data `sounds` folder.
 
 ## Missing config or PGN output after stopping
 
 - To save a resumable tournament snapshot, fill **Save config** (`ConfigOutEntry`) before starting. On exit or **Stop / Abort**, the app asks `fastchess` to stop gracefully (`-events control=true`), so `fastchess` can write the config and PGN. If the child ignores the stop request for more than about 4 seconds, the app kills the process tree as a fallback; in that case output may be incomplete.
-- **PGN output** works the same way: set **PGN output** before starting. **Save PGN** on the Main Board writes the local game immediately to a dated `fastchess-*.pgn` under your Documents folder.
+- **PGN output** works the same way: set **PGN output** before starting. **Save PGN** on the Main Board writes the local game immediately to a dated `knighty-*.pgn` under your Documents folder.
 - To resume, enter or browse to the saved JSON in **Resume config** and click **Start tournament**. Resume relies on the config containing engines, TC, and rounds; engine selection in the list is not required when resuming. A missing or unreadable resume config produces a start failure in the Tournament Manager status line.
 
 ## Common message reference
@@ -143,10 +143,10 @@ If fields are still missing:
 
 | Path | Contents |
 |---|---|
-| `%APPDATA%\FastChessGui\engines.json` | Saved engines, modified options, compliance result, and discovered option schemas. |
-| `%APPDATA%\FastChessGui\layout.json` | Splitter ratios, console height, and graph height. |
-| `<Documents>\fastchess-YYYYMMDD-HHMMSS.pgn` | Default target for **Save PGN** on the Main Board. |
+| `%APPDATA%\Knighty\engines.json` | Saved engines, modified options, compliance result, and discovered option schemas. |
+| `%APPDATA%\Knighty\layout.json` | Splitter ratios, console height, and graph height. |
+| `<Documents>\knighty-YYYYMMDD-HHMMSS.pgn` | Default target for **Save PGN** on the Main Board. |
 | Your configured paths | Tournament **PGN output**, **Save config**, **Resume config**, opening book (`.epd` / `.pgn`), and per-engine weights/files. |
 | App data `sounds\*.wav` | Generated UI tones (`move`, `capture`, `check`, `end`). |
 
-Backing up `engines.json` is recommended before bulk engine edits. If you copy it to another machine, update every `Path`, `Args` weights path, and `Dir` to that machine's locations.
+Backing up `engines.json` is recommended before bulk engine edits. If you copy it to another machine, update every `Path`, `Args` weights path, and `Dir` to that machine's locations. Existing configs from earlier `%APPDATA%\FastChessGui\` builds are migrated automatically to `%APPDATA%\Knighty\` on first launch.

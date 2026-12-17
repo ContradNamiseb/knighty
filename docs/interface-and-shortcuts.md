@@ -1,10 +1,10 @@
 # Interface, Layout, Themes, and Shortcuts
 
-FastChess GUI uses an Arena-style workspace: a Main Board with player bars and analysis dock, plus separate **Engines…** and **Tournament** pages. All three pages are kept alive by the shell so navigation is fast; each page resets its transient form/tournament state when you enter it. There is no menu bar or settings page — all actions are on the toolbars, page headers, and dialogs.
+Knighty uses an Arena-style workspace: a Main Board with player bars and analysis dock, plus separate **Engines…** and **Tournament** pages. All three pages are kept alive by the shell so navigation is fast; each page resets its transient form/tournament state when you enter it. There is no menu bar or settings page — all actions are on the toolbars, page headers, and dialogs.
 
 ## Window and navigation
 
-- **Window title:** `FastChess GUI` (with the application icon in the title bar and taskbar). Title-bar chrome uses the dark brand colors (`#060612` background, `#dfe4f0` foreground) regardless of the selected app theme.
+- **Window title:** `Knighty` (with the application icon in the title bar and taskbar). Title-bar chrome uses the dark brand colors (`#060612` background, `#dfe4f0` foreground) regardless of the selected app theme.
 - **Window sizing:** opens centered on the primary display at about 92% of the logical desktop size, clamped to a default width of 900–1500 and height of 560–940 DIP. The minimum window size is **900 × 540** logical DIP. Pane sizes scale proportionally as the window resizes.
 - **Navigation:** buttons in the Main Board toolbar:
   - **Engines…** opens the Engine Manager; **← Back** returns to the Main Board.
@@ -32,7 +32,7 @@ Dragging updates the pane live without continuous disk writes; the new ratio/hei
 Splitter settings are stored in:
 
 ```text
-%APPDATA%\FastChessGui\layout.json
+%APPDATA%\Knighty\layout.json
 ```
 
 Keys and defaults:
@@ -50,7 +50,7 @@ Keys and defaults:
 
 - Ratios are clamped to `0.12..0.78`, console height to `80..360`, and graph height to `44..220` on load and save. Missing, corrupt, or invalid JSON falls back to defaults; unknown keys are ignored. Layout is loaded at app startup.
 - **Reset one pane:** double-click that splitter handle.
-- **Reset all panes:** close the app, delete or rename `%APPDATA%\FastChessGui\layout.json`, then relaunch. There is no global "Reset layout" button/menu. Deleting the file while the app is running may let the next drag completion recreate it from in-memory values, so close first.
+- **Reset all panes:** close the app, delete or rename `%APPDATA%\Knighty\layout.json`, then relaunch. There is no global "Reset layout" button/menu. Deleting the file while the app is running may let the next drag completion recreate it from in-memory values, so close first.
 - Very narrow windows use proportional fallback sizing instead of overflowing; pane minimum sizes are relaxed proportionally when the available space is smaller than the sum of minimums.
 
 ## Themes
@@ -66,7 +66,7 @@ Pick a theme from the **Theme** picker in the Main Board's top primary bar. The 
 | **Neon Lime** (default) | Dark | `#060612` | `#a0f070` | `#dfe8cf` / `#2e4a2e` |
 | **Ultraviolet** | Dark | `#0a0a0a` | `#9060d0` | `#cfc8e0` / `#3a3450` |
 
-The picker lists the six bundled themes from embedded JSON files in `src/FastChessGui.Core/Themes/themes/`. There are no theme shortcuts and no separate theme controls on the Engines or Tournament pages (they follow the shared selected theme).
+The picker lists the six bundled themes from embedded JSON files in `src/Knighty.Core/Themes/themes/`. There are no theme shortcuts and no separate theme controls on the Engines or Tournament pages (they follow the shared selected theme).
 
 ## Sound
 

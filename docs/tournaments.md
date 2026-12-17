@@ -55,12 +55,12 @@ Next to **Limit**, choose a mode from the picker and type a value into the adjac
 ### PGN output
 
 - **PGN output** entry: destination PGN path (placeholder `PGN output path (optional)`).
-- **Browse…** picks any file to choose a folder and fills in `<folder>\fastchess-<yyyyMMdd-HHmmss>.pgn`.
+- **Browse…** picks any file to choose a folder and fills in `<folder>\knighty-<yyyyMMdd-HHmmss>.pgn`.
 - When filled in, `-pgnout file=<path>` is passed (whole token quoted if needed). `fastchess` writes the tournament PGN progressively and completes it on graceful finish/stop.
 
 ### Save config and Resume config
 
-- **Save config** (`ConfigOutEntry`, placeholder `Config output path (optional)`): **Browse…** chooses a folder and fills in `<folder>\fastchess-config-<yyyyMMdd-HHmmss>.json`. When set, `-config outname=<path>` (whole token quoted if needed) tells `fastchess` to save a complete resumable config snapshot (engines, TC, rounds, etc.) on exit — including a graceful **Stop / Abort**.
+- **Save config** (`ConfigOutEntry`, placeholder `Config output path (optional)`): **Browse…** chooses a folder and fills in `<folder>\knighty-config-<yyyyMMdd-HHmmss>.json`. When set, `-config outname=<path>` (whole token quoted if needed) tells `fastchess` to save a complete resumable config snapshot (engines, TC, rounds, etc.) on exit — including a graceful **Stop / Abort**.
 - **Resume config** (`ConfigEntry`, placeholder `Saved config file path (optional)`): **Browse…** selects an existing saved JSON config. When set, the generated command line is only:
 
 ```text

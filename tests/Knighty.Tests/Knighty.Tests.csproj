@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.116.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Knighty.Core\Knighty.Core.csproj" />
+    <None Include="TestData\fake_uci_engine.py" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestData\fake_fastchess.py" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestData\fake_fastchess_control.py" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestData\fake_gui_server.py" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Knighty.Core\Themes\themes\*.json" Link="Themes\themes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

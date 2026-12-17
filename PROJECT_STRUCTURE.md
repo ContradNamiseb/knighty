@@ -1,23 +1,23 @@
-# FastChess GUI — project structure
+# Knighty — project structure
 
 MAUI solution. Windows first, Android later. Plain C# MVVM, no framework magic.
 
 ```text
-fastchess-gui/
+knighty/
 ├── images/gui-arena-mockup.svg      # Arena-layout design mockup (approved)
 ├── pieces/Chess_*45.svg             # Cburnett piece art (see pieces/CREDITS.md)
 ├── Themes/                          # theme PHOTOS from the user (source material)
 ├── THEMES.md                        # selected theme tokens + runner-up palettes
 ├── src/
-│   ├── FastChessGui.sln               # Core + Tests (MAUI app joins in iteration 2)
-│   ├── FastChessGui.Core/
+│   ├── Knighty.sln               # Core + Tests (MAUI app joins in iteration 2)
+│   ├── Knighty.Core/
 │   │   ├── Uci/UciEngine.cs           # ITERATION 1 ✓ process owner, handshake, position, go/stop
 │   │   ├── Uci/UciParser.cs           # ITERATION 1 ✓ static info/option/bestmove parsing (tested)
 │   │   ├── Uci/UciInfo.cs + UciOption.cs  # ITERATION 1 ✓ records
 │   │   └── Themes/                    # ITERATION 1 ✓ Theme/Loader/Manager + 6 JSON (tested)
-│   └── FastChessGui/ (iteration 2)    # MAUI app: MauiProgram, Models, Services, Controls, Views
+│   └── Knighty/ (iteration 2)    # MAUI app: MauiProgram, Models, Services, Controls, Views
 └── tests/
-    └── FastChessGui.Tests/          # ITERATION 1 ✓ 12/12 green (fake python engine + bundled themes)
+    └── Knighty.Tests/          # ITERATION 1 ✓ 12/12 green (fake python engine + bundled themes)
 ```
 
 ## Build order (vertical slices)

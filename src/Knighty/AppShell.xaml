@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="Knighty.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:local="clr-namespace:Knighty"
+    Title="Knighty"
+    FlyoutBehavior="Disabled"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+
+    <!-- All three pages are persistent ShellContent (reused instances).
+         Creating fresh routed pages per navigation leaked native WinUI peers
+         on pop; switching roots keeps navigation memory flat. Each page
+         resets its transient state when it appears. -->
+    <TabBar Shell.TabBarIsVisible="False">
+        <ShellContent Title="Home" ContentTemplate="{DataTemplate local:MainPage}" Route="MainPage" />
+        <ShellContent Title="Engines" ContentTemplate="{DataTemplate local:EnginesPage}" Route="EnginesPage" />
+        <ShellContent Title="Tournament" ContentTemplate="{DataTemplate local:TournamentPage}" Route="TournamentPage" />
+    </TabBar>
+</Shell>

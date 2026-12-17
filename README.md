@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="images/app-icon.png" alt="FastChess GUI Icon" width="112" />
+  <img src="images/app-icon.png" alt="Knighty Icon" width="112" />
 </p>
 
-<h1 align="center">FastChess GUI</h1>
+<h1 align="center">Knighty</h1>
 
 <p align="center">
-  <strong>A modern Arena-style desktop user interface built on top of <a href="https://github.com/Disservin/fastchess">fastchess</a>.</strong>
+  <strong>An independent, Arena-style desktop chess GUI powered by <a href="https://github.com/Disservin/fastchess">fastchess</a>.</strong>
 </p>
 
-> **Note:** This project is **only the user interface**, not a rewrite of `fastchess`. All chess rules, legal move validation, SAN/PGN handling, UCI engine process management, clocks, adjudication, and tournament scheduling are executed by `fastchess` underneath.
+> **Note:** Knighty is an independent desktop user interface — not an official `fastchess` project or a rewrite of `fastchess`. All chess rules, legal move validation, SAN/PGN handling, UCI engine process management, clocks, adjudication, and tournament scheduling are executed by `fastchess` underneath.
 
-![FastChess GUI — Neon Lime Theme](images/ui-screenshot.png)
+![Knighty — Neon Lime Theme](images/ui-screenshot.png)
 
 ---
 
@@ -26,7 +26,7 @@
 
 ## How It Works with `fastchess`
 
-FastChess GUI uses a single `fastchess.exe` binary from the [`feature/gui-integration`](https://github.com/ContradNamiseb/fastchess/tree/feature/gui-integration) fork branch in two modes:
+Knighty uses a single `fastchess.exe` binary from the [`feature/gui-integration`](https://github.com/ContradNamiseb/fastchess/tree/feature/gui-integration) fork branch in two modes:
 
 1. **Interactive mode (`fastchess --gui`):** One long-lived NDJSON stdin/stdout daemon handles board state (`chess::Board`), PGN import/export, and interactive UCI engines (`engine::UciEngine`) for play, analysis, and option discovery.
 2. **Tournament mode (`fastchess -events file=- info=true multipv=true`):** One `fastchess` process runs the entire tournament natively and streams `SCHEMA = 1` NDJSON events (`game_started`, `move`, `thinking`, `standings`, `game_finished`) to update the live board and standings.
@@ -47,30 +47,30 @@ cmake -B build-win -G Ninja
 cmake --build build-win --target fastchess
 ```
 
-### 2. Build & run FastChess GUI
+### 2. Build & run Knighty
 ```powershell
-git clone https://github.com/ContradNamiseb/fastchess-gui.git
-cd fastchess-gui
+git clone https://github.com/ContradNamiseb/knighty.git
+cd knighty
 
 # Run unit tests
-dotnet test tests/FastChessGui.Tests/FastChessGui.Tests.csproj
+dotnet test tests/Knighty.Tests/Knighty.Tests.csproj
 
 # Build Windows app
-dotnet build src/FastChessGui/FastChessGui.csproj -f net10.0-windows10.0.19041.0
+dotnet build src/Knighty/Knighty.csproj -f net10.0-windows10.0.19041.0
 ```
 
-Place `fastchess.exe` next to `FastChessGui.exe` or set `FASTCHESS_PATH`:
+Place `fastchess.exe` next to `Knighty.exe` or set `FASTCHESS_PATH`:
 ```powershell
 $env:FASTCHESS_PATH = "C:\path\to\fastchess\build-win\fastchess.exe"
-.\src\FastChessGui\bin\Debug\net10.0-windows10.0.19041.0\win-x64\FastChessGui.exe
+.\src\Knighty\bin\Debug\net10.0-windows10.0.19041.0\win-x64\Knighty.exe
 ```
 
 ### 3. Build a standalone portable ZIP
-Bundles a self-contained Windows Release `FastChessGui.exe` with `fastchess.exe` right beside it (zero setup or `FASTCHESS_PATH` required):
+Bundles a self-contained Windows Release `Knighty.exe` with `fastchess.exe` right beside it (zero setup or `FASTCHESS_PATH` required):
 ```powershell
 .\scripts\package-win.ps1 -Version 0.1.0
 ```
-Output: `dist/FastChessGui-win-x64-v0.1.0.zip` + `dist/SHA256SUMS.txt`.
+Output: `dist/Knighty-win-x64-v0.1.0.zip` + `dist/SHA256SUMS.txt`.
 
 ---
 

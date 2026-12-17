@@ -8,11 +8,11 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$testsProj = Join-Path $repoRoot "tests\FastChessGui.Tests\FastChessGui.Tests.csproj"
-$appProj = Join-Path $repoRoot "src\FastChessGui\FastChessGui.csproj"
+$testsProj = Join-Path $repoRoot "tests\Knighty.Tests\Knighty.Tests.csproj"
+$appProj = Join-Path $repoRoot "src\Knighty\Knighty.csproj"
 $distRoot = Join-Path $repoRoot "dist"
-$stageDir = Join-Path $distRoot "FastChessGui-win-x64"
-$zipName = "FastChessGui-win-x64-v$Version.zip"
+$stageDir = Join-Path $distRoot "Knighty-win-x64"
+$zipName = "Knighty-win-x64-v$Version.zip"
 $zipPath = Join-Path $distRoot $zipName
 $sumsPath = Join-Path $distRoot "SHA256SUMS.txt"
 
@@ -35,7 +35,7 @@ if ([string]::IsNullOrWhiteSpace($FastChessExe) -or -not (Test-Path $FastChessEx
     throw "fastchess.exe not found. Pass -FastChessExe <path> or build the sibling fastchess fork first."
 }
 
-Write-Host "==> Packaging FastChess GUI v$Version" -ForegroundColor Cyan
+Write-Host "==> Packaging Knighty v$Version" -ForegroundColor Cyan
 Write-Host "    Repo:      $repoRoot"
 Write-Host "    fastchess: $FastChessExe"
 

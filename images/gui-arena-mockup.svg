@@ -142,7 +142,7 @@
   </g></symbol></defs>
 <rect width="1280" height="800" fill="#060612"/>
 <rect width="1280" height="30" fill="#000000"/>
-<text x="14" y="20" font-size="14" fill="#a0f070" font-family="Georgia, serif">FastChess GUI — Lc0 vs Stockfish · Game 6/20</text>
+<text x="14" y="20" font-size="14" fill="#a0f070" font-family="Georgia, serif">Knighty — Lc0 vs Stockfish · Game 6/20</text>
 <rect y="30" width="1280" height="28" fill="#151528"/>
 <g font-size="13" fill="#dfe4f0"><text x="14" y="49">File</text><text x="60" y="49">Engines</text><text x="130" y="49">Tournament</text><text x="222" y="49">Openings</text><text x="302" y="49">View</text><text x="352" y="49">Help</text></g>
 <rect y="58" width="1280" height="46" fill="#0e0e1c" stroke="#2c2c48" stroke-width="1"/>

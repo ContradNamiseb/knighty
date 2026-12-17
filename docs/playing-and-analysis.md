@@ -153,7 +153,7 @@ Click **Board setup** in the right dock to open the **Board Setup** overlay. It 
   - If more than one game is found, a picker overlay appears titled `Open PGN: <filename> — choose a game (<N> found)`. Each row is a button showing `#<index>`, the optional Event, optional `Round <round>`, `<White> vs <Black>`, and `<Result>`, separated by `·`. Click one to import it (`Loaded PGN: game #N (White vs Black)`), or click **Cancel** (`PGN selection cancelled.`).
   - If the file has one game (or no split games), the whole file is imported directly and reports `Loaded PGN: <filename>`.
 - Importing a PGN stops active play/watch, resets clocks/annotations, imports through `fastchess --gui`, resyncs analysis for the new position, and shows `PGN import failed: <reason>` on error. Imported PGN games use the generic Human/engine names unless names came from a tournament handoff.
-- **Save PGN** exports the current game through `fastchess --gui` and writes it automatically to `<Documents>\fastchess-<yyyyMMdd-HHmmss>.pgn`, reporting `Saved PGN: <path>` (`PGN save failed: <reason>` if it fails).
+- **Save PGN** exports the current game through `fastchess --gui` and writes it automatically to `<Documents>\knighty-<yyyyMMdd-HHmmss>.pgn`, reporting `Saved PGN: <path>` (`PGN save failed: <reason>` if it fails).
 
 ### ECO opening badge
 
