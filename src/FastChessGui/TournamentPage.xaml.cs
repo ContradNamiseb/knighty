@@ -1034,8 +1034,8 @@ public partial class TournamentPage : ContentPage
             SetTextColor(BottomWatchNameLabel, text);
             SetTextColor(TopWatchCapturedLabel, muted);
             SetTextColor(BottomWatchCapturedLabel, muted);
-            SetTextColor(TopWatchStatsLabel, muted);
-            SetTextColor(BottomWatchStatsLabel, muted);
+            SetTextColor(TopWatchStatsLabel, text);
+            SetTextColor(BottomWatchStatsLabel, text);
             var accentColor = Color.FromArgb(t.Accent);
             SetTextColor(TopWatchAdvLabel, accentColor);
             SetTextColor(BottomWatchAdvLabel, accentColor);

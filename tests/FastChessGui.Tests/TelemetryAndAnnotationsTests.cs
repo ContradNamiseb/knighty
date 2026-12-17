@@ -25,11 +25,11 @@ public class TelemetryAndAnnotationsTests
 
         var text = lc0.FormatBarText();
         Assert.Contains("+0.42", text);
-        Assert.Contains("d12/28", text);
-        Assert.Contains("WDL 54.2/41/4.8%", text);
+        Assert.Contains("depth 12/28", text);
+        Assert.Contains("WDL 542/410/48", text);
         Assert.Contains("14.2k nps", text);
         Assert.Contains("9.8k eps", text);
-        Assert.Contains("ML 38", text);
+        Assert.Contains("M 38", text);
 
         var sf = new EngineTelemetry(
             Score: new UciScore(true, 4, null),
@@ -43,11 +43,11 @@ public class TelemetryAndAnnotationsTests
 
         var sfText = sf.FormatBarText();
         Assert.Contains("#M4", sfText);
-        Assert.Contains("d24/36", sfText);
-        Assert.Contains("WDL 100/0/0%", sfText);
+        Assert.Contains("depth 24/36", sfText);
+        Assert.Contains("WDL 1000/0/0", sfText);
         Assert.Contains("2.35M nps", sfText);
         Assert.DoesNotContain("eps", sfText);
-        Assert.DoesNotContain("ML ", sfText);
+        Assert.DoesNotContain("· M ", sfText);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class TelemetryAndAnnotationsTests
         Assert.NotNull(game.WhiteTelemetry);
         Assert.Null(game.BlackTelemetry);
         Assert.Contains("7.5k eps", game.WhiteTelemetry!.FormatBarText());
-        Assert.Contains("ML 44", game.WhiteTelemetry!.FormatBarText());
+        Assert.Contains("M 44", game.WhiteTelemetry!.FormatBarText());
     }
 
     [Fact]

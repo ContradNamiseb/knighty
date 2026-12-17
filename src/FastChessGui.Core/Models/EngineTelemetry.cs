@@ -73,17 +73,14 @@ public sealed record EngineTelemetry(
         get
         {
             if (!HasWdl) return string.Empty;
-            var w = WdlWin!.Value / 10.0;
-            var d = WdlDraw!.Value / 10.0;
-            var l = WdlLoss!.Value / 10.0;
-            return $"WDL {w:0.#}/{d:0.#}/{l:0.#}%";
+            return $"WDL {WdlWin!.Value}/{WdlDraw!.Value}/{WdlLoss!.Value}";
         }
     }
 
     public string DepthText =>
         Depth <= 0 ? string.Empty
-        : SelDepth is > 0 ? $"d{Depth}/{SelDepth}"
-        : $"d{Depth}";
+        : SelDepth is > 0 ? $"depth {Depth}/{SelDepth}"
+        : $"depth {Depth}";
 
     public static string FormatRate(long value)
     {
@@ -98,7 +95,7 @@ public sealed record EngineTelemetry(
 
     /// <summary>
     /// Compact 1-line summary for the player bar middle space:
-    /// e.g. "+0.42 · d14/28 · WDL 54.2/41/4.8% · 14.2k nps · 9.8k eps · ML 38"
+    /// e.g. "+0.42 · depth 14/28 · WDL 542/410/48 · 14.2k nps · 9.8k eps · M 38"
     /// </summary>
     public string FormatBarText()
     {
@@ -111,7 +108,7 @@ public sealed record EngineTelemetry(
         if (wdl.Length > 0) parts.Add(wdl);
         if (Nps is > 0) parts.Add($"{FormatRate(Nps.Value)} nps");
         if (Eps is > 0) parts.Add($"{FormatRate(Eps.Value)} eps");
-        if (MovesLeft is >= 0) parts.Add($"ML {MovesLeft.Value}");
+        if (MovesLeft is >= 0) parts.Add($"M {MovesLeft.Value}");
         if (parts.Count == 0 && Nodes is > 0) parts.Add($"{FormatRate(Nodes.Value)} nodes");
         return string.Join(" · ", parts);
     }

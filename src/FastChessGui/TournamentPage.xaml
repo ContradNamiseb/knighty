@@ -39,7 +39,7 @@
                                         <Label x:Name="TopWatchNameLabel" FontAttributes="Bold" FontSize="13" Text="Black" LineBreakMode="TailTruncation" MaxLines="1" />
                                         <Label x:Name="TopWatchCapturedLabel" FontSize="13" TextColor="Transparent" />
                                     </VerticalStackLayout>
-                                    <Label Grid.Column="2" x:Name="TopWatchStatsLabel" FontFamily="Consolas" FontSize="11"
+                                    <Label Grid.Column="2" x:Name="TopWatchStatsLabel" FontFamily="Consolas" FontSize="12" FontAttributes="Bold"
                                            HorizontalTextAlignment="End" VerticalOptions="Center"
                                            LineBreakMode="TailTruncation" MaxLines="2" Margin="4,0" />
                                     <HorizontalStackLayout Grid.Column="3" Spacing="8" VerticalOptions="Center">
@@ -71,7 +71,7 @@
                                         <Label x:Name="BottomWatchNameLabel" FontAttributes="Bold" FontSize="13" Text="White" LineBreakMode="TailTruncation" MaxLines="1" />
                                         <Label x:Name="BottomWatchCapturedLabel" FontSize="13" TextColor="Transparent" />
                                     </VerticalStackLayout>
-                                    <Label Grid.Column="2" x:Name="BottomWatchStatsLabel" FontFamily="Consolas" FontSize="11"
+                                    <Label Grid.Column="2" x:Name="BottomWatchStatsLabel" FontFamily="Consolas" FontSize="12" FontAttributes="Bold"
                                            HorizontalTextAlignment="End" VerticalOptions="Center"
                                            LineBreakMode="TailTruncation" MaxLines="2" Margin="4,0" />
                                     <HorizontalStackLayout Grid.Column="3" Spacing="8" VerticalOptions="Center">

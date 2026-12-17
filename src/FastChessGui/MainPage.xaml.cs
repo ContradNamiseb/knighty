@@ -579,9 +579,9 @@ public partial class MainPage : ContentPage
         }
 
         var t = vm.Theme;
-        var mutedColor = Color.FromArgb(t.Muted);
-        TopStatsLabel.TextColor = mutedColor;
-        BottomStatsLabel.TextColor = mutedColor;
+        var statsColor = Color.FromArgb(t.Text);
+        TopStatsLabel.TextColor = statsColor;
+        BottomStatsLabel.TextColor = statsColor;
         var topWhite = topIsWhite;
         TopColorLabel.Text = topWhite ? "♔" : "♚";
         BottomColorLabel.Text = topWhite ? "♚" : "♔";
