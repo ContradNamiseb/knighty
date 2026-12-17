@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\src\FastChessGui.Core\FastChessGui.Core.csproj" />
     <None Include="TestData\fake_uci_engine.py" CopyToOutputDirectory="PreserveNewest" />
     <None Include="TestData\fake_fastchess.py" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestData\fake_fastchess_control.py" CopyToOutputDirectory="PreserveNewest" />
     <None Include="TestData\fake_gui_server.py" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\FastChessGui.Core\Themes\themes\*.json" Link="Themes\themes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -102,4 +102,24 @@ public class FastChessRunnerTests
         lock (errors) errLines = errors.ToList();
         Assert.Contains("fake warning on stderr", errLines);
     }
+
+    [Fact]
+    public async Task DisposeAsync_RequestsGracefulStop()
+    {
+        var runner = new FastChessRunner();
+        var finished = new TaskCompletionSource<TournamentFinished>(TaskCreationOptions.RunContinuationsAsynchronously);
+        runner.EventReceived += (_, e) =>
+        {
+            if (e is TournamentFinished f) finished.TrySetResult(f);
+        };
+
+        var fake = Path.Combine(AppContext.BaseDirectory, "TestData", "fake_fastchess_control.py");
+        await runner.StartAsync("python", $"\"{fake}\"");
+        await runner.DisposeAsync();
+
+        Assert.True(finished.Task.IsCompletedSuccessfully);
+        var ev = await finished.Task;
+        Assert.Equal("interrupted", ev.Reason);
+        Assert.True(ev.Resumable);
+    }
 }

@@ -30,7 +30,7 @@ public class TournamentArgsTests
         Assert.Contains("-resign movecount=3 score=600", args);
         Assert.Contains("-sprt elo0=0 elo1=5 alpha=0.05 beta=0.05", args);
         Assert.Contains(@"-pgnout file=C:\out\match.pgn", args);
-        Assert.Contains("-events file=- info=true multipv=true", args);
+        Assert.Contains("-events file=- info=true multipv=true interval=200 control=true", args);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public class TournamentArgsTests
         var args = TournamentArgs.Build(Array.Empty<EngineRecord>(), new TournamentOptions(
             Type: "gauntlet", ConfigFile: @"C:\cfg\resume.json"));
         Assert.StartsWith(@"-config file=C:\cfg\resume.json", args);
-        Assert.Contains("-events file=- info=true multipv=true", args);
+        Assert.Contains("-events file=- info=true multipv=true interval=200 control=true", args);
         Assert.DoesNotContain("-engine", args);
         Assert.DoesNotContain("-each", args);
         Assert.DoesNotContain("-rounds", args);

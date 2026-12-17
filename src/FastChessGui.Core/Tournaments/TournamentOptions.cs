@@ -42,7 +42,7 @@ public static class TournamentArgs
             // Resume: the saved config already contains engines, TC and rounds.
             sb.Append($"-config {KV("file", o.ConfigFile!)} ");
             if (o.IncludeEvents)
-                sb.Append("-events file=- info=true multipv=true interval=200");
+                sb.Append("-events file=- info=true multipv=true interval=200 control=true");
             return sb.ToString().Trim();
         }
 
@@ -78,7 +78,7 @@ public static class TournamentArgs
             sb.Append($"-config {KV("outname", o.ConfigOut!)} ");
 
         if (o.IncludeEvents)
-            sb.Append("-events file=- info=true multipv=true interval=200");
+            sb.Append("-events file=- info=true multipv=true interval=200 control=true");
         return sb.ToString().Trim();
     }
 

@@ -55,19 +55,32 @@ public sealed class FastChessRunner : IAsyncDisposable
     {
         if (process is null)
             return;
-        try
+        if (!process.HasExited)
         {
-            if (!process.HasExited)
+            // Ask fastchess (-events control=true) to wind the tournament down
+            // instead of killing it: its destructor saves the config output and
+            // stops the engine processes cleanly.
+            try
             {
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit(2000);
+                await process.StandardInput.WriteLineAsync("stop").ConfigureAwait(false);
+                await process.StandardInput.FlushAsync().ConfigureAwait(false);
+            }
+            catch { }
+            using var waitCts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+            try
+            {
+                await process.WaitForExitAsync(waitCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                try { process.WaitForExit(2000); } catch { }
             }
         }
-        catch { }
-        try { readerCts?.Cancel(); } catch { }
         try { process.StandardInput.Close(); } catch { }
         try { process.StandardOutput.Close(); } catch { }
         try { process.StandardError.Close(); } catch { }
+        try { readerCts?.Cancel(); } catch { }
         if (readerTask is not null)
             try { await readerTask.ConfigureAwait(false); } catch { }
         if (errorTask is not null)
