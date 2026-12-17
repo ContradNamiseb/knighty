@@ -74,6 +74,19 @@ Output: `dist/FastChessGui-win-x64-v0.1.0.zip` + `dist/SHA256SUMS.txt`.
 
 ---
 
+## Documentation
+
+User guides are in [docs/README.md](docs/README.md):
+
+- [Engines](docs/engines.md) — engine setup, UCI option editor, compliance, and telemetry
+- [Tournaments](docs/tournaments.md) — tournament limits, books, PGN/config, adjudication, SPRT, and live watch
+- [Quick Engine Match](docs/quick-engine-match.md) — Engine vs Engine matches with openings and books
+- [Playing and Analysis](docs/playing-and-analysis.md) — play controls, analysis, annotations, board setup, and PGN/FEN tools
+- [Interface and Shortcuts](docs/interface-and-shortcuts.md) — splitters, themes, sound, and shortcut reference
+- [Troubleshooting](docs/troubleshooting.md) — fastchess lookup and common fixes
+
+---
+
 ## Credits
 
 - Tournament & CLI backend: [Disservin/fastchess](https://github.com/Disservin/fastchess) ([`feature/gui-integration`](https://github.com/ContradNamiseb/fastchess/tree/feature/gui-integration) fork)
