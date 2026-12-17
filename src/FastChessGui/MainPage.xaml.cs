@@ -195,6 +195,8 @@ public partial class MainPage : ContentPage
         if (keysHooked || Handler?.PlatformView is not Microsoft.UI.Xaml.UIElement el)
             return;
         keysHooked = true;
+        // Prevent WinUI from showing an automatic "F" hover tooltip across the whole page.
+        el.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;
         static bool TextInputFocused(Microsoft.UI.Xaml.UIElement root)
         {
             if (root.XamlRoot is not { } xamlRoot)
