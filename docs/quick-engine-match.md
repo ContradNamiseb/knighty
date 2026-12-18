@@ -6,6 +6,10 @@ A **Quick Engine Match** runs two engines against each other directly on the Mai
 
 On the Main Board toolbar, click **Engine Match**. This opens the **Engine vs Engine Match** dialog with the hint `Quick match on Main Board (no tournament needed)`.
 
+![Engine vs Engine Match dialog with White, Black, Limit, and Opening controls](images/quick-engine-match.png)
+
+*The quick match dialog. Example: White `Lc0-sycl-int8`, Black `Stockfish`, Limit mode `TC`, value `5:00+0`, Opening `Start position`.*
+
 | Control | Purpose |
 |---|---|
 | **White** | Engine playing White (picked from your saved engines in **Engines…**). |
@@ -34,6 +38,10 @@ Invalid limit values are reported in the dialog (`Invalid search limit '<raw>'.`
 - **Current board** — uses the position currently on the Main Board (including the current history/position). Useful for testing an endgame, a middlegame position, or a position you just loaded with **Set FEN** / opening browsing.
 - **Named opening (ECO)** — opens a searchable built-in ECO catalog. Use the filter entry (placeholder `Search opening by name or ECO (e.g. Sicilian, Ruy Lopez, London, B90)…`) to narrow the list. Matching entries are shown as buttons (up to the first 60 are rendered; refine the filter for more). Select one, or click **Random** to pick randomly from the current filtered set (if the filter matches no entries, **Random** falls back to the whole book). The label above the list shows `Selected: <entry label>` with a match count such as `(12 of 300)` (or `showing first 60 of <total> — type to filter or click Random`). Switching opening modes clears the filter and selection. **Load opening only** places the selected opening on the Main Board.
 - **Opening book (.epd / .pgn)** — click **Browse book…** and choose an EPD or PGN file. EPD lines are loaded as positions; PGN games (or headerless opening lines) are split into individual entries and labeled by ECO/opening/variation or event/players. Filter, select, or randomize exactly as in ECO mode. The chosen path is shown in the book field. If the file has no usable entries, the dialog shows `No valid openings found in '<file>'.`
+
+![Named opening (ECO) mode filtered to Sicilian openings](images/quick-engine-match-eco.png)
+
+*Named opening (ECO) mode: type `Sicilian` in the filter, click **Random** or pick an entry from the list, then click **Load opening only** or **Start match**.*
 
 The selected opening is applied when **Start match** is clicked (or immediately with **Load opening only**), the board is set to that position, clocks and annotations are reset, and White moves first (or the side to move of the loaded FEN).
 

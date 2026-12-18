@@ -10,6 +10,10 @@ On narrow windows the right control panel is scrollable; drag the splitters to g
 
 At the top of the right panel, **Engines (select 2 or more)** lists your saved engines. Click entries to add/remove them from the multi-selection. The selected engines are passed to `fastchess` in selection order as `-engine cmd=<Path> name=<Name> ...`.
 
+![Tournament Manager setup with both saved engines selected](images/tournament-setup.png)
+
+*Tournament Manager before starting: tick two or more engines at top right, then set Type, Rounds, Games, Limit, opening book/output, adjudication, and SPRT.*
+
 - A new tournament requires at least two selected engines; otherwise the status shows `Select at least two engines (or enter a config file to resume).`
 - If you enter **Resume config**, engine selection is not required — the saved config already contains the engines.
 - Each engine's saved **Arguments**, **Work dir**, and non-default **Options** from [Engines](engines.md) are included automatically in the fastchess command line.
@@ -163,6 +167,10 @@ The left side of Tournament Manager is a live spectator board fed by `fastchess`
 - **Watch eval graph**: an eval-over-plies graph built from the per-ply White-POV eval series (`PlyEvals`). Click the graph to scrub to the nearest ply; clicking the right edge/last ply returns to live. With no eval data it draws `No eval data yet`.
 - **Watch footer** (`SAN from fastchess -events · PV arrow live`) is static helper text.
 
+![Tournament Manager live watch with player clocks, notation, SPRT LLR bar, Standings, and Games list](images/tournament-watch-standings.png)
+
+*Live SPRT run: click a game in the **Games (click to watch live)** list to switch boards; use **Standings** / **Crosstable** to switch the results view below the SPRT bar.*
+
 ### Auto-follow, review, and game switching
 
 - On **Start tournament**, the first game that starts is followed automatically. When the watched game finishes or a new game becomes active, the view auto-follows the next active game unless you have pinned a different game by clicking in the **Games** list.
@@ -187,6 +195,10 @@ Below the start/stop controls, **Standings** and **Crosstable** toggle between t
 
   The toggle row updates `StandingsHeaderLabel` between `Standings` and `Crosstable`. Both views show `No standings yet.` before any standings arrive, and `No engines in standings.` when the standings list is empty.
 - **Crosstable**: an N×N head-to-head grid built from the `standings` event's `h2h` pairs. The top-left column header is `Engine`, followed by engine names; row headers show `<Rank>. <Engine>`; diagonal cells show `—`; unplayed pairings show `·`; played cells show `+W -L =D` on the first line and the row engine's points (`W + 0.5×D`, formatted to at most two decimals) on the second line. Reverse pairings swap wins/losses from the row engine's perspective. Cells with more than 0.5 points use the accent color; diagonal and unplayed cells use muted text.
+
+![Tournament Manager Crosstable view with live SPRT LLR bar and Games list](images/tournament-watch-crosstable.png)
+
+*Crosstable view during a live run: played cells list `+W -L =D` and points; the active game stays highlighted in the **Games** list.*
 
 ### SPRT bar
 

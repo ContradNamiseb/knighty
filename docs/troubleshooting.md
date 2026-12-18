@@ -15,6 +15,10 @@ The app uses a single `fastchess.exe` binary (from the `feature/gui-integration`
    - Each tournament starts one `fastchess` process with `-events file=- info=true multipv=true interval=200 control=true`, which streams schema-1 NDJSON events (`tournament_started`, `game_started`, `move`, `thinking`, `game_finished`, `game_aborted`, `standings`, `tournament_finished`) while running the whole tournament natively.
    - `control=true` enables the stdin control channel used by **Stop / Abort**: the app sends `stop` and waits up to 4 seconds for a graceful exit (saving `ConfigOut` and PGN output and stopping engine children), then kills the process tree as a last resort.
 
+![Knighty Console dock showing raw fastchess --gui NDJSON traffic](images/console-dock.png)
+
+*Open **Console** from the Main Board toolbar to inspect raw `>>` requests, `<<` replies/events, and `[stderr]` lines while diagnosing connection or engine failures.*
+
 ## Where `fastchess.exe` is looked up
 
 `FastChessLocator` tests candidates in this order and uses the first existing file:
@@ -53,7 +57,11 @@ Start with the **Engines…** page:
 2. **Arguments**: engine-specific startup arguments. For Lc0, the weights argument is normally required, for example `--weights=<path-to-weights-file>`, optionally with backend/thread arguments such as `--backend=... --threads=...`.
 3. **Work dir**: optional; use it when the engine expects relative paths (such as weights or configuration files) to resolve from a specific directory.
 4. Use **Discover & Test** with **Name** and **Executable** filled in. This loads the engine through `fastchess --gui`, runs the GUI compliance check, and shows the discovered options. If the engine fails, the status line shows `FAILED: <reason>`.
-5. Use **Full compliance** for the standalone `fastchess --compliance <engine>` suite; its captured output is shown in a modal overlay (`Full compliance — PASSED / FAILED / TIMED OUT`). A 90-second timeout kills the process tree and reports a timeout.
+5. Use **Full compliance** for the standalone `fastchess --compliance <engine>` suite; its captured output is shown in a modal overlay (`Full compliance - PASSED / FAILED / TIMED OUT`). A 90-second timeout kills the process tree and reports a timeout.
+
+![Full compliance overlay showing passed compliance steps for Stockfish](images/full-compliance.png)
+
+*The **Full compliance** overlay (cropped): scroll through the step-by-step output; click **Close** to return to the Engine Manager.*
 
 Common causes and messages:
 
@@ -103,7 +111,7 @@ If fields are still missing:
 - **Splitter handles:** drag any visible splitter line to resize panes. **Double-click** a splitter handle to reset that splitter to its default size (on non-Windows builds, double-tap). There is no single global "reset all layout" button.
 - **Persistent layout:** sizes are saved to `%APPDATA%\Knighty\layout.json` and restored on launch. The file stores ratios/heights for the Main Board right dock and console, and the Tournament Manager panes/graph plus Engine Manager splitter. Defaults include right dock ratio `0.30`, console height `150`, tournament control ratio `0.34`, watch notation ratio `0.26`, watch eval graph height `68`, and engines form ratio `0.62`.
 - **Hard reset:** close the app, delete (or rename) `%APPDATA%\Knighty\layout.json`, and restart. Missing or corrupt layout files fall back to defaults automatically. Values in the file are clamped to safe minimums/maximums on load; out-of-range values are corrected.
-- **Themes:** choose one of the six themes from the **Theme** picker on the Main Board; the selection applies across Main Board, Tournament Manager, Engine Manager, dialogs, and overlays. Theme choice is not stored in `layout.json`; see [Interface and Shortcuts](interface-and-shortcuts.md) for theme names and appearance details.
+- **Themes:** choose one of the bundled themes from the **Theme** picker on the Main Board; the selection applies across Main Board, Tournament Manager, Engine Manager, dialogs, overlays, and the title bar. Theme choice is not stored in `layout.json`; see [Interface and Shortcuts](interface-and-shortcuts.md) for theme names and appearance details.
 - **Sound:** **Sound: On / Sound: Off** toggles generated move/capture/check/game-end tones. Muted skips playback; the generated WAVs live in the app data `sounds` folder.
 
 ## Missing config or PGN output after stopping

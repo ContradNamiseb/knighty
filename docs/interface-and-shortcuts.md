@@ -4,13 +4,17 @@ Knighty uses an Arena-style workspace: a Main Board with player bars and analysi
 
 ## Window and navigation
 
-- **Window title:** `Knighty` (with the application icon in the title bar and taskbar). Title-bar chrome uses the dark brand colors (`#060612` background, `#dfe4f0` foreground) regardless of the selected app theme.
+- **Window title:** `Knighty` (with the application icon in the title bar and taskbar). The title bar uses the selected theme's background and text colors and updates when you switch themes.
 - **Window sizing:** opens centered on the primary display at about 92% of the logical desktop size, clamped to a default width of 900–1500 and height of 560–940 DIP. The minimum window size is **900 × 540** logical DIP. Pane sizes scale proportionally as the window resizes.
 - **Navigation:** buttons in the Main Board toolbar:
   - **Engines…** opens the Engine Manager; **← Back** returns to the Main Board.
   - **Tournament** opens the Tournament Manager; **← Back** returns to the Main Board.
   - **Open in Analysis** on the Tournament page returns to the Main Board with the watched game loaded (confirming first if a tournament is still running).
 - Window size/position, chosen theme, and sound state are not persisted across launches; splitter layout is persisted (see below).
+
+![Knighty Main Board layout](images/main-board-analysis.png)
+
+*The Main Board layout: primary toolbar and engine bar across the top, eval bar and player bars beside the board, right dock with analysis/game tools, and the status bar at the bottom.*
 
 ## Resizable splitters and layout persistence
 
@@ -26,6 +30,10 @@ Every adjustable pane boundary uses the same 10 px splitter strip with a subtle 
 | Engine Manager | Horizontal splitter between form and saved engines list | Editor form height (min 160; list side min 110 plus 10 reserved) | Form ratio `0.62` |
 
 Dragging updates the pane live without continuous disk writes; the new ratio/height is saved when the drag completes (and on double-click reset). Tracking is window-relative so dragging remains smooth while adjacent Grid tracks resize.
+
+![The Console dock open on the Main Board](images/console-dock.png)
+
+*Toggling **Console** opens the raw traffic dock; its horizontal splitter controls the console height above the status bar.*
 
 ### Layout storage and reset
 
@@ -60,13 +68,15 @@ Pick a theme from the **Theme** picker in the Main Board's top primary bar. The 
 | Theme | Look | Background | Accent | Board light / dark |
 |---|---|---|---|---|
 | **Copper Steel** | Dark | `#0a1420` | `#c08050` | `#d8cfc0` / `#4a5a6a` |
+| **Glacier** | Light | `#bcdde5` | `#1f5f73` | `#e6f2f5` / `#7098a5` |
 | **Gold Charcoal** | Dark | `#202020` | `#e0c090` | `#d0c0a0` / `#5a4a30` |
 | **Green Gold** | Dark | `#101a14` | `#d0b090` | `#d0b090` / `#204030` |
-| **Light Cream** | Light | `#f0e0d0` | `#8a4a2a` | `#f0e0d0` / `#8a6248` |
+| **Light Cream** | Light | `#ead8c5` | `#6a3018` | `#ead8c5` / `#7a543d` |
 | **Neon Lime** (default) | Dark | `#060612` | `#a0f070` | `#dfe8cf` / `#2e4a2e` |
+| **Rust** | Dark | `#9e4932` | `#ffd8bd` | `#f2e2d8` / `#783421` |
 | **Ultraviolet** | Dark | `#0a0a0a` | `#9060d0` | `#cfc8e0` / `#3a3450` |
 
-The picker lists the six bundled themes from embedded JSON files in `src/Knighty.Core/Themes/themes/`. There are no theme shortcuts and no separate theme controls on the Engines or Tournament pages (they follow the shared selected theme).
+The picker lists the eight bundled themes from embedded JSON files in `src/Knighty.Core/Themes/themes/`. There are no theme shortcuts and no separate theme controls on the Engines or Tournament pages (they follow the shared selected theme).
 
 ## Sound
 

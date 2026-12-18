@@ -2,7 +2,11 @@
 
 Knighty is a Windows desktop front end for [fastchess](https://github.com/Disservin/fastchess) with an Arena-style board, engine manager, live tournament viewer, quick Engine vs Engine matches, and analysis tools for studying games move by move.
 
-> **How it works:** Knighty is the user interface, not a chess engine or a rewrite of `fastchess`. Chess positions, move application and validation, SAN/PGN handling, UCI engine processes, and — for tournaments — clocks, adjudication, opening books, and tournament scheduling are handled by `fastchess` underneath; the GUI also runs the local Main Board play clocks. The GUI talks to `fastchess` over its `--gui` NDJSON interface and its `-events` tournament feed.
+> **How it works:** Knighty is the user interface, not a chess engine or a rewrite of `fastchess`. Chess positions, move application and validation, SAN/PGN handling, UCI engine processes, and - for tournaments - clocks, adjudication, opening books, and tournament scheduling are handled by `fastchess` underneath; the GUI also runs the local Main Board play clocks. The GUI talks to `fastchess` over its `--gui` NDJSON interface and its `-events` tournament feed.
+
+![Knighty Main Board with live MultiPV analysis](images/main-board-analysis.png)
+
+*The Main Board during live MultiPV analysis. Each guide below includes screenshots of the relevant screens, dialogs, and workflows.*
 
 ## Quick start
 

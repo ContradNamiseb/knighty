@@ -13,6 +13,10 @@ The page has two areas:
 - **Editor** (top, scrollable): the selected engine's name, executable, arguments, working directory, UCI option editor, and action buttons.
 - **Saved engines** (bottom list): every engine stored in `engines.json`, with the engine name in bold and executable path underneath. Select an entry to load it into the editor. The list is reloaded when the page opens and its count appears in **Saved engines (N)**.
 
+![Knighty Engine Manager with Stockfish selected and typed UCI options](images/engine-manager.png)
+
+*The Engine Manager: select a saved engine in the bottom list, edit its fields and typed UCI options above, then save or test it. Example paths are shown.*
+
 ## Adding and saving an engine
 
 Fill in the fields in the editor:
@@ -83,6 +87,10 @@ Click **Save engine** to persist the raw values.
 ```text
 fastchess.exe --compliance <engine-executable> [engine arguments]
 ```
+
+![Full compliance overlay showing passed compliance steps for Stockfish](images/full-compliance.png)
+
+*The **Full compliance** overlay: each check step is listed with its result; scroll the output and click **Close** when finished.*
 
 - Uses the **Executable** and **Arguments** currently in the editor; **Path** is required. **Work dir** is not passed to the compliance run.
 - Has a 90-second timeout. On timeout the process tree is killed and the result is reported as timed out.

@@ -10,7 +10,11 @@ The Main Board is where you play human-vs-engine games, run Engine vs Engine mat
 - **Right dock:** eval card (large eval number, engine info line, scrollable analysis lines when present), `Game` / `History` header with `Live` and scrub buttons, opening badge, game report line, interactive eval graph, 2-column SAN notation, action buttons (`Takeback`, `Resign`, `Open PGN`, `Save PGN`, `Copy FEN`, `Set FEN`, `Board setup`), and the FEN entry.
 - **Bottom bar:** left footer status text and right `fastchess --gui` label. The **Console** dock can be toggled above the footer.
 
-Player names default to `Human` for your side and the selected engine name for the opponent; during watch/Engine Match, the selected **Engine** and **Opponent** names are shown for White and Black. Board orientation never changes automatically on a move — only via **Flip** or the `F` key.
+Player names default to `Human` for your side and the selected engine name for the opponent; during watch/Engine Match, the selected **Engine** and **Opponent** names are shown for White and Black. Board orientation never changes automatically on a move - only via **Flip** or the `F` key.
+
+![Knighty Main Board with live MultiPV analysis, PV arrows, ECO badge, eval graph, and notation](images/main-board-analysis.png)
+
+*The Main Board during live MultiPV analysis: primary toolbar and engine bar at the top, eval bar and player bars around the board, and the right dock with evaluation lines, ECO badge, eval graph, notation, and action buttons.*
 
 ## Starting and playing a game
 
@@ -55,9 +59,9 @@ Player names default to `Human` for your side and the selected engine name for t
 - **Non-destructive history analysis:** you can scrub to an earlier move and click **Analyze**. The engine receives the position at that ply (`ply=<viewed ply>`), not a truncated game, so the full game history stays available; the status shows `Analyzing ply <ply>/<total> (MultiPV <n>) — full game preserved.` (or `Analyzing with MultiPV <n>…` at the live position). Scrubbing while analysis is active automatically stops and restarts analysis at the newly viewed ply. Changing **MultiPV** while analyzing restarts with the new value.
 - If the viewed position is a finished game-over position at the live end, analysis refuses with `Position is game over (<result>) — scrub back to analyze an earlier move.`; scrub to an earlier ply first.
 - While analysis is active the local game clock pauses, so a long analysis session cannot flag your game on time.
-- Analysis output:
-  - `AnalysisLabel` (scrollable, Consolas 11) shows one line per MultiPV index in the form `1. +0.42  d12  e2e4 e5 Nf3 ...` (score, depth, PV in SAN when available). Lines are ordered by MultiPV index.
-  - The large `EvalLabel` shows the latest primary (MultiPV 1) evaluation (`+0.42`, `-0.35`, `#3`, `#-2`). The engine info line starts with the engine id/name and live telemetry and appends the current PV.
+- Analysis output (resizable card via the horizontal splitter right below it; height saved across sessions):
+  - In **Analyze** mode, `AnalysisLabel` (scrollable, bold Consolas 13) shows one line per MultiPV index in the form `1. +0.42  e4 e5 Nf3 ...` (score + evaluated moves in SAN when available, ordered by MultiPV index, with depth/WDL/NPS/EPS/moves-left kept on the player bars).
+  - In **Engine Match / Play** mode, the large `EvalLabel` shows the latest evaluation (`+0.42`, `-0.35`, `#3`, `#-2`) and the scrollable card below it shows only the evaluated PV moves in bold text (while depth, WDL, NPS, EPS, and moves-left stay on the player bars).
   - `EvalBarView` fills vertically for the White-POV evaluation (mate ±1, cp mapped through a logistic curve); the white share grows from the bottom by default and inverts when the board is flipped. Numeric readouts on the bar show each side's perspective.
   - Primary and secondary PV arrows are drawn on the board when **Arrows** is on. Arrows belong to the ply whose analysis produced them; after you scrub to another ply they clear until the restarted analysis reports for that ply. Use the **Arrows** switch to show/hide PV arrows (status `PV arrows on.` / `PV arrows off.`).
 - Updates from the engine are coalesced to roughly a couple of UI refreshes per second for memory/responsiveness reasons; the latest info per `(engine, MultiPV)` is shown.
@@ -127,9 +131,17 @@ You can draw arrows and highlight squares directly on the board. Annotations are
 - **Left-click anywhere on the board clears all annotations** before selecting/moving. Annotations are also cleared when replacing the position (Open PGN, Set FEN, Board setup Apply, loading an opening, starting an Engine Match) and do not survive restarting the app. They are not cleared by **New Game** or **Takeback**.
 - Right-click on the board during engine thinking also cancels a queued premove (when one is queued); that press does not highlight the square.
 
+![Knighty board with colored user arrows and square highlights](images/board-annotations.png)
+
+*Board annotations: orange (default) arrow `d4`→`f5`, green (`Shift`) arrow `f1`→`c4`, red (default) highlight on `e5`, and blue (`Alt`) highlight on `b5`. Left-click anywhere on the board clears them.*
+
 ## Board setup editor
 
 Click **Board setup** in the right dock to open the **Board Setup** overlay. It starts from the current board position (or start position if empty).
+
+![Knighty Board Setup overlay with piece palette, FEN preview, side to move, and castling rights](images/board-setup.png)
+
+*The **Board Setup** overlay: choose a piece brush or **Eraser**, set **Side to move** and **Castling rights**, check the live FEN preview, then **Apply position**.*
 
 - **Piece brush** palette: six white-piece buttons and six black-piece buttons; click a piece to choose the active brush, or click **Eraser**. The default brush is a white pawn. Active brush is highlighted.
 - **Left-click** places the active brush; clicking a square that already holds the active piece removes it. **Left-drag** paints the active brush across squares continuously.
@@ -162,7 +174,11 @@ Click **Board setup** in the right dock to open the **Board Setup** overlay. It 
 
 ## Console dock
 
-Click **Console** in the primary toolbar to open the raw console dock at the bottom (hidden by default); the button label changes to **Hide console**. Drag the splitter above it to resize (default 150 px, clamped 80–360 px), or double-click the splitter to reset its height.
+Click **Console** in the primary toolbar to open the raw console dock at the bottom (hidden by default); the button label changes to **Hide console**. Drag the splitter above it to resize (default 150 px, clamped 80-360 px), or double-click the splitter to reset its height.
+
+![Knighty Console dock showing raw fastchess --gui NDJSON traffic](images/console-dock.png)
+
+*The Console dock: toggle it with **Console** / **Hide console** to inspect requests (`>>`), replies/events (`<<`), and stderr (`[stderr]`) lines while playing or diagnosing an engine.*
 
 - Lines sent to `fastchess --gui` are shown with `>> ` followed by the JSON request.
 - Lines received are shown with `<< ` followed by the raw NDJSON event/reply.
